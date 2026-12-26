@@ -14,7 +14,7 @@ import numpy as np, torch
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import audio_talk as A
-AHEAD, BANDS, HID = 6, 40, 128
+AHEAD, BANDS, HID = 8, 40, 128
 
 def mel_bank():
     m = np.linspace(2595 * np.log10(1 + 60 / 700), 2595 * np.log10(1 + 7600 / 700), BANDS + 2); hz = 700 * (10 ** (m / 2595) - 1); f = np.arange(257) * A.SR / 512
@@ -30,7 +30,7 @@ def level(f):         # speech level so far: jumps up with the voice, sinks slow
 def scale(f): return np.clip((f - level(f)[:, None]) / 4 + 1, -2, 1.5)
 
 class Student(torch.nn.Module):
-    def __init__(s): super().__init__(); s.i = torch.nn.Linear(BANDS, 64); s.g = torch.nn.GRU(64, HID, 2, batch_first=True, dropout=.1); s.o = torch.nn.Linear(HID, len(A.CH))
+    def __init__(s): super().__init__(); s.i = torch.nn.Linear(BANDS, 64); s.g = torch.nn.GRU(64, HID, 2, batch_first=True, dropout=.35); s.o = torch.nn.Linear(HID, len(A.CH))
     def forward(s, x): return s.o(s.g(torch.relu(s.i(x)))[0])
 
 def lesson(job):
@@ -59,13 +59,15 @@ def main():
             z = np.concatenate([tail, x, tail]); g = 10 ** (rng.uniform(-14, 8) / 20) if take else 1.; z = z * g + rng.standard_normal(len(z)).astype(np.float32) * 10 ** (rng.uniform(-75, -42) / 20)
             f = features(z.astype(np.float32)); q = np.zeros((len(f), y.shape[1]), np.float32); q[50:50 + len(y)] = y[:len(f) - 50]
             raw.append((sp in test, scale(f), q))
-    size = np.concatenate([q for _, _, q in raw]).std(0) + .02; dev = 'mps' if torch.backends.mps.is_available() else 'cpu'; net = Student().to(dev); opt = torch.optim.AdamW(net.parameters(), 3e-3, weight_decay=.01); N, T, B = 3500, 300, 48
+    size = np.concatenate([q for _, _, q in raw]).std(0) + .02; dev = 'mps' if torch.backends.mps.is_available() else 'cpu'; net = Student().to(dev); opt = torch.optim.AdamW(net.parameters(), 3e-3, weight_decay=.03); N, T, B = 4000, 300, 48
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, 4e-3, N); train = [r for r in raw if not r[0] and len(r[1]) > T + 1]; S = torch.tensor(size, device=dev); hard = torch.tensor([c in ('seal', 'tuck') for c in A.CH], device=dev)
     p = np.array([len(r[1]) for r in train], float); p /= p.sum()
     for step in range(N):
         X, Y = [], []
         for i in rng.choice(len(train), B, p=p):
-            _, f, q = train[i]; a = rng.integers(len(f) - T); tilt = np.interp(np.arange(BANDS), np.linspace(0, BANDS - 1, 5), rng.normal(0, .13, 5)); X.append(f[a:a + T] + tilt); q = q[a:a + T]; Y.append(np.concatenate([np.repeat(q[:1], AHEAD, 0), q[:-AHEAD]]))
+            _, f, q = train[i]; a = rng.integers(len(f) - T); tilt = np.interp(np.arange(BANDS), np.linspace(0, BANDS - 1, 5), rng.normal(0, .13, 5)); v = f[a:a + T] + tilt; at = np.clip(np.arange(BANDS) * rng.uniform(.9, 1.1) + rng.uniform(-1, 1), 0, BANDS - 1); lo = np.floor(at).astype(int); hi = np.minimum(lo + 1, BANDS - 1); v = v[:, lo] * (1 - at + lo) + v[:, hi] * (at - lo)   # a longer or shorter throat
+            if rng.random() < .5: m = rng.integers(BANDS - 6); v[:, m:m + rng.integers(1, 7)] = v.mean()
+            X.append(v); q = q[a:a + T]; Y.append(np.concatenate([np.repeat(q[:1], AHEAD, 0), q[:-AHEAD]]))
         X = torch.tensor(np.array(X), dtype=torch.float32, device=dev); Y = torch.tensor(np.array(Y), device=dev); o = net(X)[:, 25:]; Y = Y[:, 25:]
         d = (o - Y) / S; soft = (d ** 2 * .5 + d.abs() * .5)[..., ~hard].mean(); bce = torch.nn.functional.binary_cross_entropy_with_logits(o[..., hard], Y[..., hard], pos_weight=torch.tensor(2., device=dev)); loss = soft + 1.5 * bce
         opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(net.parameters(), 1.); opt.step(); sch.step()

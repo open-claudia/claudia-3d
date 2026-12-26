@@ -1,13 +1,13 @@
 // Sound in, mouth out, as it arrives. A small recurrent network hears 10 ms at a time and names the mouth shape
-// that belongs to the sound 60 ms earlier; pitch and loudness give the brows and nods. Nothing is worked out ahead.
-const LOOK = .0725;              // the network's answer is about the sound this long before the newest sample
+// that belongs to the sound 80 ms earlier; pitch and loudness give the brows and nods. Nothing is worked out ahead.
 const sig = x => 1 / (1 + Math.exp(-x)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export class Listener {
   static async load(base) {
     const [man, bin] = await Promise.all([fetch(base + 'net.json').then(r => r.json()), fetch(base + 'net.bin').then(r => r.arrayBuffer())]); return new Listener(man, new Float32Array(bin));
   }
   constructor(man, bin) {
-    this.man = man; this.ch = man.channels; this.p = {}; for (const [k, [at, shape]] of Object.entries(man.parts)) this.p[k] = bin.subarray(at, at + shape.reduce((a, b) => a * b, 1));
+    this.man = man; this.look = .0125 + man.ahead * .01;   // its answer is about the sound this long before the newest sample
+    this.ch = man.channels; this.p = {}; for (const [k, [at, shape]] of Object.entries(man.parts)) this.p[k] = bin.subarray(at, at + shape.reduce((a, b) => a * b, 1));
     this.win = Float32Array.from({ length: 400 }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / 400));
     const n = man.bands, mel = f => 2595 * Math.log10(1 + f / 700), hz = Array.from({ length: n + 2 }, (_, i) => 700 * (10 ** ((mel(60) + (mel(7600) - mel(60)) * i / (n + 1)) / 2595) - 1));
     this.bank = Array.from({ length: n }, (_, b) => { const w = []; for (let i = 0; i < 257; i++) { const f = i * 31.25, v = Math.max(0, Math.min((f - hz[b]) / (hz[b + 1] - hz[b]), (hz[b + 2] - f) / (hz[b + 2] - hz[b + 1]))); if (v) w.push([i, v]); } return w; });
@@ -15,7 +15,7 @@ export class Listener {
   }
   reset() {
     const h = this.man.hidden; this.h = [new Float32Array(h), new Float32Array(h)]; this.sound = new Float32Array(800); this.level = -2; this.events = []; this.count = 0;
-    this.fast = -9; this.slow = -9; this.f0 = 0; this.mid = 0; this.semi = 0; this.brow = 0; this.nod = 0; this.quiet = 99; this.db = -90; this.speaking = false;
+    this.fast = -9; this.slow = -9; this.f0 = 0; this.mid = 0; this.semi = 0; this.brow = 0; this.nod = 0; this.quiet = 99; this.db = -90; this.speaking = false; this.awake = 0;
   }
   fft(re, im) {
     const n = 512; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
@@ -42,7 +42,10 @@ export class Listener {
     const y = this.gru(1, this.gru(0, u)), m = {}; this.ch.forEach((c, k) => { let s = P['o.bias'][k]; for (let j = 0; j < y.length; j++) s += P['o.weight'][k * y.length + j] * y[j]; m[c] = this.man.logits.includes(c) ? sig(s) : Math.max(0, s); });
     // a sure closure closes all the way, a doubtful one not at all
     for (const c of ['seal', 'tuck']) { const v = clamp((m[c] - .28) / .42, 0, 1); m[c] = v * v * (3 - 2 * v); }
-    this.db = 10 * Math.log10(pow / 400 + 1e-9); this.voice(S, e); this.events.push({ t: t - LOOK, m, brow: this.brow, nod: this.nod, speaking: this.speaking }); if (this.events.length > 60) this.events.shift();
+    this.db = 10 * Math.log10(pow / 400 + 1e-9); this.voice(S, e);
+    // lips meet again once a pause is more than a breath, and part as soon as there is a voice
+    this.awake += this.quiet < 55 ? .3 * (1 - this.awake) : -.12 * this.awake; for (const c of this.ch) m[c] *= this.awake;
+    this.events.push({ t: t - this.look, m, brow: this.brow, nod: this.nod, speaking: this.speaking }); if (this.events.length > 60) this.events.shift();
   }
   voice(S, e) {
     const loud = e > this.level - 5 && this.db > -52; this.quiet = loud ? 0 : this.quiet + 1; this.speaking = this.quiet < 18;

@@ -42,6 +42,10 @@ After changing the head, rebuild the experimental overlay from a fresh baseline:
     .venv/bin/python pipeline/photo_face.py renders/photo-face-baseline.jpg pipeline/t/photo-face-projection.json
     node tests/render.mjs renders/photo-face.jpg --photo-face
 
+To refit her side view to the profile portrait on the sheet, then rebuild the overlay again as above:
+
+    .venv/bin/python scoring/tune_profile.py --apply
+
 ## Credits
 
 Character: Claudia by anabology, claudia.gallery. A fan work, not affiliated with Anthropic. Face rig: ICT-FaceKit, MIT licence, © 2020 USC Institute for Creative Technologies. Body: MakeHuman, CC0. Motion: mocap.cs.cmu.edu. three.js: MIT. Face models: YuNet and SFace from OpenCV Zoo, and MediaPipe Face Landmarker.

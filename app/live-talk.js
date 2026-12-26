@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Claudia } from './claudia.js';
 import { Listener } from './live-talk/listener.js';
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), HOME = 'live-talk/';
-const HOLD = .14, LEAD = .045;     // played sound waits this long, so she can hear it first; lips arrive a little before the sound
+const HOLD = .17, LEAD = .045;     // played sound waits this long, so she can hear it first; lips arrive a little before the sound
 const fail = e => { $('wait').hidden = false; $('wait').textContent = "She couldn't start here. This page needs a current Chrome, Edge or Safari. (" + (e?.message ?? e) + ')'; console.error(e); };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -92,7 +92,7 @@ const label = () => { $('play').textContent = video.paused || video.ended ? 'Pla
 $('play').onclick = async () => { try { await wake(); if (mic) await micOff(); if (video.paused || video.ended) { if (video.ended || !video.currentTime) { listener.reset(); pictures.length = 0; } await video.play(); } else video.pause(); } catch (e) { note(e.message); } };
 $('mic').onclick = async () => {
   if (mic) return micOff(); if (asking) return; asking = true;
-  try { video.pause(); await wake(); const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); listener.reset(); mic = { stream, src: ctx.createMediaStreamSource(stream) }; mic.src.connect(ear); choose('live'); $('mic').setAttribute('aria-pressed', true); $('mic').textContent = 'Stop the mic'; $('source').textContent = 'Your mic'; }
+  try { video.pause(); await wake(); note('Waiting for permission to use the mic'); const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); listener.reset(); mic = { stream, src: ctx.createMediaStreamSource(stream) }; mic.src.connect(ear); choose('live'); $('mic').setAttribute('aria-pressed', true); $('mic').textContent = 'Stop the mic'; $('source').textContent = 'Your mic'; noteUntil = 0; }
   catch (e) { note(e.name === 'NotAllowedError' ? 'The mic is blocked for this page. Allow it in the address bar, then try again.' : 'No mic: ' + e.message); } asking = false;
 };
 const take = f => f && open(f, f.name).then(() => $('play').click()).catch(e => note(e.message)); $('file').onchange = e => { take(e.target.files[0]); e.target.value = ''; };
