@@ -32,9 +32,11 @@ def fitted(b, a):
     return (e * g).sum() / (p ** 2).sum() * p @ (u @ np.diag(g) @ v).T + a.mean(0)
 
 photo = read(PIPE / 'crop_front.png', WIDTH); face, marks = identity(photo), landmarks(photo); eyes = np.linalg.norm(marks[468] - marks[473])
-print('other photos of her on the sheet:', *[round(reader.match(face, identity(read(PIPE / f'crop_{n}.png')), cv2.FaceRecognizerSF_FR_COSINE), 2) for n in ('q1', 'q2', 'q3')])
-for path in sys.argv[1:] or sorted((HERE / 'renders').glob('*.jpg')):
-    m = read(path, WIDTH); f, k = identity(m), landmarks(m)
-    if f is None or k is None: print(path, 'no face found'); continue
-    err = np.linalg.norm(fitted(k, marks) - marks, axis=1) / eyes * 100
-    print(f'{pathlib.Path(path).name}: similarity {reader.match(face, f, cv2.FaceRecognizerSF_FR_COSINE):.2f}, landmark error {err[:468].mean():.1f}%', {n: round(float(err[i].mean()), 1) for n, i in PARTS.items()})
+if __name__ == '__main__':
+    print('other photos of her on the sheet:', *[round(reader.match(face, identity(read(PIPE / f'crop_{n}.png')), cv2.FaceRecognizerSF_FR_COSINE), 2) for n in ('q1', 'q2', 'q3')])
+    for path in sys.argv[1:] or sorted((HERE / 'renders').glob('*.jpg')):
+        m = read(path, WIDTH); f, k = identity(m), landmarks(m)
+        if f is None or k is None: print(path, 'no face found'); continue
+        err = np.linalg.norm(fitted(k, marks) - marks, axis=1) / eyes * 100
+        print(f'{pathlib.Path(path).name}: similarity {reader.match(face, f, cv2.FaceRecognizerSF_FR_COSINE):.2f}, landmark error {err[:468].mean():.1f}%', {n: round(float(err[i].mean()), 1) for n, i in PARTS.items()})
+

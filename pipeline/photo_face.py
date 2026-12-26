@@ -16,6 +16,9 @@ from scipy.ndimage import distance_transform_edt
 PIPELINE = Path(__file__).resolve().parent
 ASSETS = PIPELINE.parent / "app" / "assets"
 ATLAS_SIZE = 1024
+BROAD_HUE = .5     # 0 keeps the photo's own broad tint, 1 the plain skin tone; always 1 at the outer cheeks
+SHADE_FLOOR = .6   # darkest broad shading kept, against the plain skin tone
+CHEEK_FLOOR = .97  # the same at the outer cheeks, which the side view shows in full light
 OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365,
         379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93,
         234, 127, 162, 21, 54, 103, 67, 109]
@@ -23,6 +26,8 @@ EYES = [
     [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7],
     [263, 466, 388, 387, 386, 385, 384, 398, 362, 382, 381, 380, 374, 373, 390, 249],
 ]
+LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185]
+BROWS = [[70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]]
 MOUTH = [78, 191, 80, 81, 82, 13, 312, 311, 310, 415, 308, 324, 318, 402, 317,
          14, 87, 178, 88, 95]
 
@@ -126,6 +131,14 @@ def sample(image, xy):
     return cv2.remap(image.astype(np.float32), xy[..., 0], xy[..., 1], cv2.INTER_LINEAR)
 
 
+def blurred(image, valid, sigma):
+    """Gaussian blur that ignores texels outside the photo layer."""
+    weight = valid.astype(np.float32)
+    total = cv2.GaussianBlur(weight, (0, 0), sigma)
+    smooth = cv2.GaussianBlur(image.astype(np.float32) * weight[..., None], (0, 0), sigma)
+    return smooth / np.maximum(total, .01)[..., None], np.clip(total / .3, 0, 1)
+
+
 def bake(render_path, projection_path, output):
     reference = read_rgb(PIPELINE / "crop_front.png")
     render = read_rgb(render_path)
@@ -159,8 +172,42 @@ def bake(render_path, projection_path, output):
     eye_span = abs(target_points[263, 0] - target_points[33, 0])
     cheeks = np.clip((abs(atlas_xy[..., 0] - face_center) / eye_span - .38) / .22, 0, 1)
     correction = np.maximum(correction, .42 + .47 * cheeks[..., None])
-    rgb = np.clip(skin * correction ** .9, 0, 255)
-    alpha = np.rint(opacity * 255).astype(np.uint8)
+    # The flash photo is cooler than the painted skin, so its broad shading left
+    # grey-green patches beside the nose and on the cheeks in side view. Keep the
+    # fine colour (freckles, pores), lips, eyes and brows, and even out the rest.
+    features = np.zeros(render.shape[:2], np.uint8)
+    for region in (LIPS, *EYES, *BROWS):
+        cv2.fillPoly(features, [np.rint(target_points[region]).astype(np.int32)], 1)
+    features = cv2.GaussianBlur(cv2.dilate(features, np.ones((9, 9), np.uint8)).astype(np.float32), (0, 0), 5)
+    # Skin just out of the front camera's sight takes its nearest visible neighbour's values.
+    past, near = distance_transform_edt(atlas_xy[..., 0] < 0, return_indices=True)
+    seen = atlas_xy[tuple(near)]
+    cheeks = np.where(past > 0, 1, cheeks)
+    plain = (1 - np.clip(sample(features, seen) * 1.6, 0, 1)) * np.clip((90 - past) / 50, 0, 1)
+    plain *= np.clip((.80 - abs(seen[..., 0] - face_center) / eye_span) / .08, 0, 1)   # leave the ears alone
+    layered = skin * correction ** .9
+    height = seen[..., 1] / render.shape[0]
+    # Stay off the dark scalp and the pale backdrop between the charts, which would bleed over the seams.
+    outside = ((skin.min(axis=-1) < 45) | (skin[..., 1] > 165)).astype(np.uint8)
+    outside = cv2.morphologyEx(outside, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    clean = plain * (1 - cv2.GaussianBlur(cv2.dilate(outside, np.ones((25, 25), np.uint8)).astype(np.float32), (0, 0), 4))
+    painted = clean > .9
+    tone = np.median(skin[painted & (cheeks > .9)], axis=0)
+    def settle(image, weight):
+        broad, known = blurred(image, painted, 9)
+        weight = weight * known   # no correction where there is no nearby skin to judge by
+        light = np.maximum((broad / tone) @ [.30, .59, .11], SHADE_FLOOR + (CHEEK_FLOOR - SHADE_FLOOR) * cheeks)[..., None]
+        return image * (tone * light / np.maximum(broad, 1)) ** ((BROAD_HUE + (1 - BROAD_HUE) * cheeks) * weight)[..., None]
+    layered = settle(layered, clean)
+    # The painted skin carries the same tint past the edge of the photo layer.
+    repaired = settle(skin, clean)
+    drift = np.abs(repaired - skin).max(axis=-1) * clean
+    repair = cv2.GaussianBlur(np.clip(drift / 5, 0, 1).astype(np.float32), (0, 0), 6) * clean
+    repair *= np.clip((height - target_points[[33, 263], 1].mean() / render.shape[0]) / .03, 0, 1)
+    cover = 1 - (1 - opacity) * (1 - repair)
+    share = (opacity / np.maximum(cover, 1e-4))[..., None]
+    rgb = np.clip(layered * share + repaired * (1 - share), 0, 255)
+    alpha = np.rint(cover * 255).astype(np.uint8)
     distance, nearest = distance_transform_edt(alpha == 0, return_indices=True)
     padding = (alpha == 0) & (distance <= 8)
     rgb[padding] = rgb[tuple(nearest[:, padding])]
@@ -178,3 +225,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, default=ASSETS / "photo-face.png")
     args = parser.parse_args()
     bake(args.render, args.projection, args.output)
+
+
+
+
+

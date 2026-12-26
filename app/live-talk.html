@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claudia, live talk</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: dark; --line: #2b3038; --dim: #98a1ad; --hot: #ff7a45; }
+  * { box-sizing: border-box; } body { margin: 0; min-height: 100vh; background: #0c0e12; color: #edf0f4; font: 15px/1.45 system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 20px; }
+  #pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(1500px, 100%, calc((100vh - 170px) * 2)); }
+  figure { margin: 0; position: relative; aspect-ratio: 1; background: #05070a; border-radius: 10px; overflow: hidden; } figure canvas { width: 100% !important; height: 100% !important; display: block; }
+  figcaption { position: absolute; left: 12px; bottom: 10px; font-size: 13px; color: #dfe4ea; background: #0009; padding: 3px 9px; border-radius: 6px; pointer-events: none; }
+  #wait { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--dim); padding: 24px; }
+  #bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  button, .file { font: inherit; color: inherit; background: #1a1e25; border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; cursor: pointer; } button:hover, .file:hover { background: #242a33; } button:disabled { opacity: .45; cursor: default; }
+  button[aria-pressed=true] { border-color: var(--hot); color: var(--hot); } #play { background: var(--hot); border-color: var(--hot); color: #1b0d06; font-weight: 600; min-width: 96px; } :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .file input { position: absolute; opacity: 0; width: 1px; height: 1px; } .file:focus-within { outline: 2px solid #fff; } .set { display: flex; } .set button { border-radius: 0; } .set button:first-child { border-radius: 8px 0 0 8px; } .set button:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+  #say { margin: 0; color: var(--dim); font-size: 13px; min-height: 1.4em; text-align: center; font-variant-numeric: tabular-nums; } body.drop #pair { outline: 2px dashed var(--hot); outline-offset: 6px; border-radius: 10px; }
+  @media (max-width: 700px) { #pair { width: 100%; gap: 8px; } }
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.webgpu.js","three/webgpu":"./vendor/three/build/three.webgpu.js","three/tsl":"./vendor/three/build/three.tsl.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="pair">
+  <figure><canvas id="picture" width="768" height="768" aria-label="What she is listening to"></canvas><figcaption id="source">Reference video</figcaption></figure>
+  <figure id="stage"><div id="wait" role="status">Loading her</div><figcaption>Claudia, live</figcaption></figure>
+</main>
+<div id="bar">
+  <button id="play" type="button" disabled>Play</button>
+  <button id="mic" type="button" aria-pressed="false" disabled>Use my mic</button>
+  <label class="file">Open a file<input id="file" type="file" accept="audio/*,video/*"></label>
+  <div class="set" role="group" aria-label="What drives her face"><button id="live" type="button" aria-pressed="true">Live from sound</button><button id="track" type="button" aria-pressed="false">Prepared track</button></div>
+</div>
+<p id="say" role="status">Drop any audio or video here</p>
+<video id="video" playsinline hidden></video>
+<script type="module" src="live-talk.js"></script>
+</body>
+</html>

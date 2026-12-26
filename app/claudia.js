@@ -40,14 +40,100 @@ const bump = Fn(([h, k]) => {
 // her head against her shoulders, measured from the photo
 export const HEAD = .93;
 
+// Tunable eye appearance, gaze, lash and lid-shape weights for photoFace mode.
+// Every shader parameter is uniform-backed so the programmatic eye tuner
+// (scoring/tune_eyes.py) can evaluate candidates live without recompiling materials.
+export const PHOTO_EYE_DEFAULTS = {
+  // Neutral gaze alignment (radians, applied on top of dynamic gaze)
+  gazePitchL: .057, gazePitchR: .0888, gazeYawL: .0888, gazeYawR: .0116,
+  // Iris & pupil shader (colors in sRGB 0..1)
+  irisRadius: .4469, irisEdgeOut: 1.1241, irisEdgeIn: .8759,
+  irisBaseR: .27, irisBaseG: .35, irisBaseB: .44,
+  irisLightR: .3433, irisLightG: .5083, irisLightB: .5297,
+  irisRingR: .24, irisRingG: .30, irisRingB: .40,
+  irisRingStart: .817, irisFiberLo: .1962, irisFiberHi: .653, irisLowerGlow: .025,
+  pupilR: .05, pupilG: .055, pupilB: .065,
+  pupilOut: .42, pupilIn: .30,
+  // Sclera & eyeball shading
+  scleraBaseR: .6768, scleraBaseG: .7213, scleraBaseB: .7303,
+  scleraCornerR: .871, scleraCornerG: .6603, scleraCornerB: .477,
+  scleraCornerLo: .4714,
+  eyeTintR: .902, eyeTintG: .78, eyeTintB: .7995,
+  eyeCornerLo: .3545, eyeCornerDark: .79,
+  eyeLidShadowLo: -.29, eyeLidShadowHi: .11, eyeLidShadow: .6163,
+  eyeTopShadowLo: -.0435, eyeTopShadowHi: .2038, eyeTopShadow: .5988,
+  eyeClearcoat: .22, eyeSpec: .24, eyeRoughness: .38, tearOpacity: .0394,
+  // Eyelid skin shading (outer canthus, lower waterline, tear duct, upper liner)
+  cornerXScale: 1.58, cornerYOff: -.002, cornerRadOut: .0149, cornerRadIn: .007, cornerDark: .46,
+  rimYOff: .0072, rimCurve: 6, rimWidthOut: .0016, rimWidthIn: .001, rimStrength: .5984,
+  ductX: .0127, ductY: .006, ductStrength: .055,
+  rimInwardHi: .0182, rimInwardLo: .015,
+  rimTintR: .48, rimTintG: .4724, rimTintB: .6637,
+  upperLinerY: .0052, upperLinerCurve: 21.9375, upperLinerWidth: .0028, upperLinerDark: .3903, upperLinerOuterBias: .638,
+  // Eyelid mesh shape (metres) & neutral openness
+  openL: -.0085, openR: -.037,
+  innerShiftL: -.0009, innerShiftR: .0011,
+  outerShiftL: .0011, outerShiftR: .0006,
+  lowerDropL: .0005, lowerDropR: .00025, lowerZ: .0017,
+  upperDropL: -.00066, upperDropR: -.00077,
+  // Lashes (shader & curl)
+  lashR: .09, lashG: .08, lashB: .08,
+  lashDensityUpper: 59, lashDensityLower: 52.5, lashLowerWarp: .05,
+  lashWidthRoot: .16, lashWidthTip: .0636, lashLowerWidthScale: .72,
+  lashLowerTipScale: 1.4482, lashLowerAlpha: .36, lashAlpha: .54,
+  lashRndLo: 0, lashRndHi: .404,
+  lashLowerDuctLo: .0279, lashLowerDuctHi: .0335,
+  lashLowerCutHi: .7363, lashLowerCutLo: .38, lashLowerStrandVar: .12,
+  lashCurlUpper: .0027, lashCurlLower: .0005,
+};
+
+// Side-view weights for photoFace mode, in millimetres. scoring/tune_profile.py
+// fits them to the profile portrait on the sheet; live via claudia.setProfileParams().
+export const PHOTO_PROFILE_DEFAULTS = {
+  depth: [0, -0, 0, 0.46, 0.14, 0.84, -0.52, -0.12, -0.27, -0.04, -0.82, -0.48, -0.02, -0.16, -0.77, -0.38, 0.28, 0.97, 1.09, 0.02],
+  under: [1.58, -0.91, -0.36, 1.35, 2.87],
+  mouthCorner: 1.6,
+  hemFront: 12, hemBack: 2.3, lockBack: -1.8, lockTip: 28, backVolume: 32, crownBack: 9.4, fringeLift: 0.1,
+  skinBump: 0.24,
+};
+// heights of the depth weights, forehead to chin, and depths of the under-chin weights, front to throat
+const PROFILE_Y = [1.712, 1.700, 1.690, 1.680, 1.670, 1.660, 1.650, 1.642, 1.634, 1.627, 1.620, 1.613, 1.606, 1.600, 1.593, 1.586, 1.578, 1.570, 1.562, 1.554];
+const PROFILE_Z = [.116, .106, .096, .086, .076];
+// half-width of the strip each part of the outline carries with it: [height, full strength, faded out]
+const PROFILE_WIDTH = [[1.712, .010, .050], [1.690, .005, .022], [1.670, .003, .014], [1.645, .003, .014], [1.630, .004, .017], [1.616, .006, .022], [1.600, .006, .030], [1.580, .007, .034], [1.554, .008, .040]];
+// Catmull-Rom through weights on falling knots, held flat past both ends
+const curve = (knots, v, at) => {
+  const n = knots.length; if (at >= knots[0]) return v[0]; if (at <= knots[n - 1]) return v[n - 1];
+  let k = 0; while (at < knots[k + 1]) k++;
+  const u = (knots[k] - at) / (knots[k] - knots[k + 1]), a = v[Math.max(0, k - 1)], b = v[k], c = v[k + 1], d = v[Math.min(n - 1, k + 2)];
+  return .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u);
+};
+
 // The head and torso overlap at the collar. Use the same rest-space
 // displacement on both meshes and blend out before the clavicles.
-function fitPhotoNeck(points) {
+function fitNeck(points, photoFace) {
   for (let i = 0; i < points.length; i += 3) {
     const x = points[i], y = points[i + 1], z = points[i + 2];
-    const neck = smooth(1.435, 1.501, y) * smooth(1.565, 1.539, y);
-    const throat = smooth(-.022, .055, z) * smooth(.104, .071, z);
-    points[i + 2] -= .023 * neck * throat * smooth(.077, .032, Math.abs(x));
+    if (y < 1.435 || y > 1.565) continue;
+    if (photoFace) {
+      const neck = smooth(1.435, 1.501, y) * smooth(1.565, 1.539, y);
+      const throat = smooth(-.022, .055, z) * smooth(.104, .071, z);
+      points[i + 2] -= .023 * neck * throat * smooth(.077, .032, Math.abs(x));
+    }
+    // Project both sides of the join onto the same circular cylinder.
+    // Anchor its front edge at the fitted throat in each mode.
+    const radius = .048;
+    const center = (photoFace ? .045 : .065) - radius;
+    const offset = z - .015;
+    const distance = Math.hypot(x, offset);
+    const blend = smooth(1.445, 1.504, y) * smooth(1.544, 1.518, y)
+      * smooth(.128, .074, distance) * smooth(.097, .074, z);
+    if (blend > 0) {
+      const flare = Math.max(0, 1.504 - y) * (.32 + .68 * smooth(.05, .092, distance));
+      const scale = (radius + flare) / Math.max(distance, .001);
+      points[i] += blend * (x * scale - x);
+      points[i + 2] += blend * (center + offset * scale - points[i + 2]);
+    }
   }
 }
 
@@ -67,6 +153,9 @@ export class Claudia {
     this.blink = { t: -1, next: 2.2 };
     this.clock = 0;
     this.mood = {}; this.speech = null;
+    this.eyeParams = { ...PHOTO_EYE_DEFAULTS };
+    this.eyeUniforms = null;
+    this.profileParams = structuredClone(PHOTO_PROFILE_DEFAULTS);
     this.lights = { dir: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)), col: [0, 1, 2].map(() => new THREE.Vector3(1, 1, 1)) };
   }
 
@@ -105,7 +194,7 @@ export class Claudia {
 
   skinned(name, material, opts = {}) {
     const g = new THREE.BufferGeometry(), pos = this.arr(name + '.p').slice();
-    if (this.maps.face && name === 'body') fitPhotoNeck(pos);
+    if (name === 'body') fitNeck(pos, this.maps.face);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('rest', new THREE.BufferAttribute(pos.slice(), 3));
     g.setIndex(new THREE.BufferAttribute(this.arr(name + '.i'), 1));
@@ -114,6 +203,26 @@ export class Claudia {
     if (this.man.arrays[name + '.ao']) g.setAttribute('ao', new THREE.BufferAttribute(Float32Array.from(this.arr(name + '.ao'), v => v / 255), 1));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(this.arr(name + '.si')), 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Float32Array.from(this.arr(name + '.sw'), v => v / 255), 4));
+    if (name === 'body' || name === 'h_skin') {
+      // Keep the collar circular when the clavicles move. Fade back to
+      // the original weights toward the shoulders and upper neck.
+      const neck = this.skeleton.bones.indexOf(this.bone.neck);
+      const indices = g.attributes.skinIndex.array, weights = g.attributes.skinWeight.array;
+      for (let i = 0; i < pos.length; i += 3) {
+        const y = pos[i + 1], radius = Math.hypot(pos[i], pos[i + 2] - .01);
+        const amount = smooth(1.455, 1.493, y) * smooth(1.54, 1.512, y) * smooth(.119, .08, radius);
+        if (!amount) continue;
+        const start = i / 3 * 4;
+        let slot = start;
+        for (let j = start; j < start + 4; j++) {
+          if (indices[j] === neck) { slot = j; break; }
+          if (weights[j] < weights[slot]) slot = j;
+        }
+        indices[slot] = neck;
+        for (let j = start; j < start + 4; j++) weights[j] *= 1 - amount;
+        weights[slot] += amount;
+      }
+    }
     g.computeVertexNormals();
     const m = new THREE.SkinnedMesh(g, material);
     m.bind(this.skeleton, new THREE.Matrix4()); m.frustumCulled = false; m.name = name;
@@ -141,7 +250,46 @@ export class Claudia {
     const face = this.maps.face && texture(this.maps.face, uvs);
     this.uShut = uniform(0);
     let albedo = skin.rgb;
+    const ep = this.eyeParams;
+    let eu = null;
     if (face) {
+      const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+      eu = this.eyeUniforms = {
+        irisRadius: uniform(ep.irisRadius), irisEdgeOut: uniform(ep.irisEdgeOut), irisEdgeIn: uniform(ep.irisEdgeIn),
+        irisBase: uniform(srgb(ep.irisBaseR, ep.irisBaseG, ep.irisBaseB)),
+        irisLight: uniform(srgb(ep.irisLightR, ep.irisLightG, ep.irisLightB)),
+        irisRing: uniform(srgb(ep.irisRingR, ep.irisRingG, ep.irisRingB)),
+        irisRingStart: uniform(ep.irisRingStart), irisFiberLo: uniform(ep.irisFiberLo), irisFiberHi: uniform(ep.irisFiberHi),
+        irisLowerGlow: uniform(ep.irisLowerGlow),
+        pupil: uniform(srgb(ep.pupilR, ep.pupilG, ep.pupilB)),
+        pupilOut: uniform(ep.pupilOut), pupilIn: uniform(ep.pupilIn),
+        scleraBase: uniform(srgb(ep.scleraBaseR, ep.scleraBaseG, ep.scleraBaseB)),
+        scleraCorner: uniform(srgb(ep.scleraCornerR, ep.scleraCornerG, ep.scleraCornerB)),
+        scleraCornerLo: uniform(ep.scleraCornerLo),
+        eyeTint: uniform(new THREE.Vector3(ep.eyeTintR, ep.eyeTintG, ep.eyeTintB)),
+        eyeCornerLo: uniform(ep.eyeCornerLo), eyeCornerDark: uniform(ep.eyeCornerDark),
+        eyeLidShadowLo: uniform(ep.eyeLidShadowLo), eyeLidShadowHi: uniform(ep.eyeLidShadowHi), eyeLidShadow: uniform(ep.eyeLidShadow),
+        eyeTopShadowLo: uniform(ep.eyeTopShadowLo), eyeTopShadowHi: uniform(ep.eyeTopShadowHi), eyeTopShadow: uniform(ep.eyeTopShadow),
+        eyeClearcoat: uniform(ep.eyeClearcoat), eyeSpec: uniform(ep.eyeSpec), eyeRoughness: uniform(ep.eyeRoughness),
+        tearOpacity: uniform(ep.tearOpacity),
+        cornerXScale: uniform(ep.cornerXScale), cornerYOff: uniform(ep.cornerYOff),
+        cornerRadOut: uniform(ep.cornerRadOut), cornerRadIn: uniform(ep.cornerRadIn), cornerDark: uniform(ep.cornerDark),
+        rimYOff: uniform(ep.rimYOff), rimCurve: uniform(ep.rimCurve),
+        rimWidthOut: uniform(ep.rimWidthOut), rimWidthIn: uniform(ep.rimWidthIn), rimStrength: uniform(ep.rimStrength),
+        ductX: uniform(ep.ductX), ductY: uniform(ep.ductY), ductStrength: uniform(ep.ductStrength),
+        rimInwardHi: uniform(ep.rimInwardHi), rimInwardLo: uniform(ep.rimInwardLo),
+        rimTint: uniform(new THREE.Vector3(ep.rimTintR, ep.rimTintG, ep.rimTintB)),
+        upperLinerY: uniform(ep.upperLinerY), upperLinerCurve: uniform(ep.upperLinerCurve),
+        upperLinerWidth: uniform(ep.upperLinerWidth), upperLinerDark: uniform(ep.upperLinerDark),
+        upperLinerOuterBias: uniform(ep.upperLinerOuterBias),
+        lashColor: uniform(srgb(ep.lashR, ep.lashG, ep.lashB)),
+        lashDensityUpper: uniform(ep.lashDensityUpper), lashDensityLower: uniform(ep.lashDensityLower), lashLowerWarp: uniform(ep.lashLowerWarp),
+        lashWidthRoot: uniform(ep.lashWidthRoot), lashWidthTip: uniform(ep.lashWidthTip), lashLowerWidthScale: uniform(ep.lashLowerWidthScale),
+        lashLowerTipScale: uniform(ep.lashLowerTipScale), lashLowerAlpha: uniform(ep.lashLowerAlpha), lashAlpha: uniform(ep.lashAlpha),
+        lashRndLo: uniform(ep.lashRndLo), lashRndHi: uniform(ep.lashRndHi),
+        lashLowerDuctLo: uniform(ep.lashLowerDuctLo), lashLowerDuctHi: uniform(ep.lashLowerDuctHi),
+        lashLowerCutHi: uniform(ep.lashLowerCutHi), lashLowerCutLo: uniform(ep.lashLowerCutLo), lashLowerStrandVar: uniform(ep.lashLowerStrandVar),
+      };
       // Photographed lashes stretch across a shut lid. Return to the rig's
       // painted eyelids locally while the blink is active.
       const lids = this.man.eyes.c.map(center => {
@@ -150,6 +298,26 @@ export class Claudia {
       });
       const coverage = mix(float(1), lids[0].mul(lids[1]), this.uShut);
       albedo = mix(skin.rgb, face.rgb, face.a.mul(coverage));
+      // Feather the shadow from the lash roots across the outer canthus.
+      for (const center of this.man.eyes.c) {
+        const corner = rest.sub(vec3(float(center[0]).mul(eu.cornerXScale), float(center[1]).add(eu.cornerYOff), float(center[2] + .011)));
+        const shadow = smoothstep(eu.cornerRadOut, eu.cornerRadIn, length(corner.mul(vec3(.85, 1.25, 1)))).mul(this.uShut.mul(-.55).add(1));
+        albedo = albedo.mul(shadow.mul(eu.cornerDark.negate()).add(1));
+        // Warm the lower waterline and tear duct, fading into adjacent skin.
+        const local = rest.sub(vec3(...center));
+        const inward = local.x.mul(-Math.sign(center[0]));
+        const rim = smoothstep(eu.rimWidthOut, eu.rimWidthIn, abs(local.y.add(eu.rimYOff).sub(local.x.mul(local.x).mul(eu.rimCurve))));
+        const duct = smoothstep(.005, .001, length(vec2(inward.sub(eu.ductX), local.y.add(eu.ductY))));
+        const tint = rim.mul(eu.rimStrength).add(duct.mul(eu.ductStrength)).mul(smoothstep(eu.rimInwardHi, eu.rimInwardLo, abs(inward))).mul(smoothstep(.008, .013, local.z)).mul(this.uShut.oneMinus());
+        albedo = albedo.mul(mix(vec3(1), eu.rimTint, clamp(tint, 0, 1)));
+        // Optional subtle upper lashline / eyeliner root darkening along the upper lid arch.
+        const outward = local.x.mul(Math.sign(center[0]));
+        const upperArch = eu.upperLinerY.sub(local.x.mul(local.x).mul(eu.upperLinerCurve));
+        const upperBand = smoothstep(eu.upperLinerWidth, float(.0005), abs(local.y.sub(upperArch)));
+        const upperSpan = smoothstep(.019, .013, abs(inward)).mul(smoothstep(.008, .013, local.z)).mul(this.uShut.mul(-.55).add(1));
+        const outerBias = mix(float(1), smoothstep(-.012, .012, outward), eu.upperLinerOuterBias);
+        albedo = albedo.mul(upperBand.mul(upperSpan).mul(outerBias).mul(eu.upperLinerDark.negate()).add(1));
+      }
     }
     M.skin = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, specularIntensity: .62, ior: 1.42 });
     // the soft plane under her jaw turns away from the light, which is what draws the chin
@@ -157,7 +325,8 @@ export class Claudia {
     const base = smoothstep(1.535, 1.492, rest.y);   // the painted neck melts into the body's own colour
     M.skin.colorNode = vec4(mix(albedo, color(0xbd8a77), base).mul(mix(vec3(1), vec3(.62, .50, .46), max(under, neck.mul(.25)))), 1); M.skin.roughnessNode = dat.r; M.skin.emissiveNode = glow(albedo, dat.b.mul(base.oneMinus()));
     const collar = face ? smoothstep(1.524, 1.504, rest.y) : float(0);
-    M.skin.normalNode = bump(dat.g, collar.oneMinus().mul(.00034));
+    this.skinBump = uniform((face ? this.profileParams.skinBump : .34) / 1000);
+    M.skin.normalNode = bump(dat.g, collar.oneMinus().mul(this.skinBump));
     M.skin.clearcoat = .22; M.skin.clearcoatRoughnessNode = dat.r.mul(.75);
     // how much open sky each point sees at rest, measured when the model was built
     const ao = attribute('ao', 'float'), shut = (m, k = .55) => { m.aoNode = ao; const c = m.colorNode; m.colorNode = vec4(c.rgb.mul(mix(float(1 - k), float(1), smoothstep(.0, .62, ao))), 1); };
@@ -180,37 +349,58 @@ export class Claudia {
     M.sock = new THREE.MeshStandardNodeMaterial({ color: 0x8a4a42, roughness: .6, side: THREE.DoubleSide });
     // eyes, drawn in the eyeball's own space (looks down +Z)
     const e = attribute('rest', 'vec3').div(this.man.eyes.r), r = length(e.xy), a = e.y.atan(e.x);
-    const R = face ? .46 : .425, ir = r.div(R);
+    const R = face ? eu.irisRadius : float(.425), ir = r.div(R);
     const fib = mx_noise_float(vec3(cos(a).mul(9), sin(a).mul(9), ir.mul(1.3))).mul(.5).add(mx_noise_float(vec3(cos(a).mul(24), sin(a).mul(24), ir.mul(2.2))).mul(.4)).add(.5);
     let iris = mix(color(0x26365f), color(0x7d98c8), clamp(fib, 0, 1).mul(smoothstep(.25, .75, ir)));
     iris = mix(iris, color(0xa89a78), smoothstep(.62, .34, ir).mul(.42));
     iris = iris.mul(smoothstep(1.02, .80, ir).mul(.85).add(.15));
+    if (face) {
+      const fibers = clamp(fib, 0, 1).mul(smoothstep(eu.irisFiberLo, eu.irisFiberHi, ir));
+      iris = mix(eu.irisBase, eu.irisLight, fibers);
+      iris = mix(iris, eu.irisRing, smoothstep(eu.irisRingStart, float(1), ir));
+      iris = iris.mul(smoothstep(.05, -.35, e.y).mul(eu.irisLowerGlow).add(1));
+    }
     const vein = smoothstep(.45, .8, mx_noise_float(vec3(e.x.mul(5), e.y.mul(22), e.z.mul(5)))).mul(smoothstep(.45, .95, abs(e.x))).mul(.25);
     let sclera = mix(color(0xb3a7a4), color(0x9c6c66), smoothstep(.55, 1., abs(e.x)).mul(.5).add(vein));
+    if (face) sclera = mix(eu.scleraBase, eu.scleraCorner, smoothstep(eu.scleraCornerLo, float(.95), abs(e.x)).add(vein));
     const front = smoothstep(0, .2, e.z);
-    let ec = mix(sclera, iris, smoothstep(1.03, .95, ir).mul(front));
-    ec = mix(ec, color(0x050506), smoothstep(.36, .32, ir).mul(front));
+    let ec = mix(sclera, iris, smoothstep(face ? eu.irisEdgeOut : float(1.03), face ? eu.irisEdgeIn : float(.95), ir).mul(front));
+    ec = mix(ec, face ? eu.pupil : color(0x050506), smoothstep(face ? eu.pupilOut : float(.36), face ? eu.pupilIn : float(.32), ir).mul(front));
     M.eye = new THREE.MeshPhysicalNodeMaterial({ roughness: .32, clearcoat: 1, clearcoatRoughness: .02, specularIntensity: .5 });
     // the upper lid shades the ball
     this.uLid = uniform(.36);
     M.eye.colorNode = ec.mul(smoothstep(this.uLid, this.uLid.sub(.42), e.y).mul(.74).add(.26)).mul(smoothstep(-.75, -.35, e.y).mul(.25).add(.75));
     if (face) {
       // Soften the transition from the photographed lids to the rotating eyes.
-      const corners = smoothstep(.38, .95, abs(e.x));
-      const lidShadow = smoothstep(-.35, .16, e.y);
-      M.eye.colorNode = M.eye.colorNode.mul(vec3(.79, .77, .64))
-        .mul(corners.mul(-.6).add(1)).mul(lidShadow.mul(-.55).add(1));
-      M.eye.clearcoat = .55;
+      const corners = smoothstep(eu.eyeCornerLo, float(.95), abs(e.x));
+      const lidShadow = smoothstep(eu.eyeLidShadowLo, eu.eyeLidShadowHi, e.y);
+      M.eye.colorNode = M.eye.colorNode.mul(eu.eyeTint)
+        .mul(corners.mul(eu.eyeCornerDark.negate()).add(1)).mul(lidShadow.mul(eu.eyeLidShadow.negate()).add(1))
+        .mul(smoothstep(eu.eyeTopShadowLo, eu.eyeTopShadowHi, e.y).mul(eu.eyeTopShadow.negate()).add(1));
+      M.eye.clearcoatNode = eu.eyeClearcoat;
+      M.eye.specularIntensityNode = eu.eyeSpec;
+      M.eye.roughnessNode = eu.eyeRoughness;
     }
     M.tear = new THREE.MeshPhysicalNodeMaterial({ color: 0xffffff, roughness: .05, transparent: true, opacity: face ? .04 : .16, depthWrite: false });
+    if (face) M.tear.opacityNode = eu.tearOpacity;
     M.occ = new THREE.MeshBasicNodeMaterial({ color: 0x2a0f0c, transparent: true, depthWrite: false }); M.occ.opacityNode = float(0);
     // lashes: hairs drawn along the strip, thinner once the lids meet and both rows overlap
-    const lu = uv(), cell = lu.x.mul(95), id = floor(cell), rnd = fract(sin(id.mul(12.9898)).mul(43758.5));
-    M.lash = new THREE.MeshBasicNodeMaterial({ color: 0x171010, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+    const lu = uv(), lowerRow = smoothstep(.51, .49, lu.y);
+    const spacing = lu.x.mul(face ? eu.lashDensityLower : float(50)).add(sin(lu.x.mul(114)).mul(face ? eu.lashLowerWarp : float(.22)));
+    const cell = face ? mix(lu.x.mul(eu.lashDensityUpper), spacing, lowerRow) : lu.x.mul(95), id = floor(cell), rnd = fract(sin(id.mul(12.9898)).mul(43758.5));
+    M.lash = new THREE.MeshBasicNodeMaterial({ color: face ? 0x302521 : 0x171010, side: THREE.DoubleSide, transparent: true, depthWrite: false });
+    if (face) M.lash.colorNode = eu.lashColor;
     const row6 = fract(lu.y.sub(.0005).mul(6)), tip = float(1).sub(row6), hx = abs(fract(cell.add(tip.mul(tip).mul(rnd.sub(.5)).mul(1.6))).sub(.5));
-    const upper = smoothstep(.49, .51, lu.y), wd = mix(float(.21), float(.06), tip);
-    M.lash.opacityNode = smoothstep(wd.add(fwidth(cell).mul(.6)), wd.sub(fwidth(cell).mul(.4)), hx).mul(smoothstep(rnd.mul(.3).add(.72), rnd.mul(.3).add(.5), tip.mul(mix(float(1.7), float(1), upper)))).mul(mix(float(.5), float(1), upper)).mul(this.uShut.mul(-.55).add(1));
-    if (face) M.lash.opacityNode = M.lash.opacityNode.mul(.65);
+    const upper = smoothstep(.49, .51, lu.y);
+    const wdBase = mix(face ? eu.lashWidthRoot : float(.21), face ? eu.lashWidthTip : float(.06), tip);
+    const wd = face ? wdBase.mul(mix(eu.lashLowerWidthScale, float(1), upper)) : wdBase;
+    M.lash.opacityNode = smoothstep(wd.add(fwidth(cell).mul(.6)), wd.sub(fwidth(cell).mul(.4)), hx).mul(smoothstep(rnd.mul(.3).add(.72), rnd.mul(.3).add(.5), tip.mul(mix(face ? eu.lashLowerTipScale : float(1.7), float(1), upper)))).mul(mix(face ? eu.lashLowerAlpha : float(.5), float(1), upper)).mul(this.uShut.mul(-.55).add(1));
+    if (face) {
+      // Vary lower strand lengths independently of opacity, thinning near the duct.
+      const strand = fract(sin(id.mul(7.13)).mul(18537.2));
+      const lower = smoothstep(eu.lashLowerDuctLo, eu.lashLowerDuctHi, abs(rest.x)).mul(smoothstep(eu.lashLowerCutHi, eu.lashLowerCutLo, tip.sub(strand.mul(eu.lashLowerStrandVar))));
+      M.lash.opacityNode = M.lash.opacityNode.mul(eu.lashAlpha).mul(smoothstep(eu.lashRndLo, eu.lashRndHi, rnd)).mul(mix(lower, float(1), upper));
+    }
     // cloth
     const weave = (f) => sin(rest.x.mul(f)).mul(sin(rest.y.mul(f)));
     const calm = f => clamp(float(1.6).sub(fwidth(rest.x.mul(f)).add(fwidth(rest.y.mul(f)))), 0, 1);
@@ -279,8 +469,10 @@ export class Claudia {
     });
     if (this.maps.face) {
       this.fitPhotoProfile(base);
-      fitPhotoNeck(base);
+      this.fitted = base.slice();
+      this.fitSideOutline(base);
     }
+    fitNeck(base, this.maps.face);
     this.base = base; this.cur = base.slice(); this.shapes = {};
     for (const [name, mx, len] of this.man.shapes) this.shapes[name] = { i: this.arr('x_' + name + '.i'), d: this.arr('x_' + name + '.d'), k: mx / 32767, len };
     // merged triangles for normals that ignore uv seams
@@ -309,6 +501,14 @@ export class Claudia {
       const jaw = smooth(1.538, 1.572, y) * smooth(1.645, 1.59, y);
       const front = smooth(.015, .054, z);
       base[i] += (x < 0 ? .0025 : -.0039) * side * jaw * front;
+
+      // Taper the cheek toward the mouth, leaving the eye sockets and
+      // outer temples in place. Most of the correction is in depth.
+      const width = Math.abs(x);
+      const cheek = smooth(.037, .057, width) * smooth(.067, .091, z)
+        * smooth(1.59, 1.64, y) * smooth(1.674, 1.651, y);
+      base[i] -= Math.sign(x) * .0014 * cheek;
+      base[i + 2] -= .004 * cheek;
       const chin = smooth(.041, .019, Math.abs(x)) * smooth(1.568, 1.55, y) * smooth(.08, .11, z);
       base[i] -= .0008 * chin;
       const corner = Math.exp(-(((Math.abs(x) - .019) / .008) ** 2));
@@ -326,6 +526,11 @@ export class Claudia {
         const lift = slope - base[i + 1];
         base[i + 1] += underside * .5 * (lift + Math.hypot(lift, .0012));
       }
+      // Round the jaw on either side of the chin without lifting the throat.
+      const jawCurve = smooth(.008, .027, width) * smooth(.054, .032, width)
+        * smooth(.072, .098, z) * smooth(1.594, 1.562, y);
+      base[i + 1] += .0003 * jawCurve;
+      base[i + 2] -= .0006 * jawCurve;
 
       // Compress the lip border toward the closed seam, preserving the
       // opening and carrying the inner mouth with the moving corners.
@@ -337,6 +542,43 @@ export class Claudia {
       const upperLip = smooth(1.58, 1.607, y) * smooth(1.624, 1.614, y);
       base[i + 2] -= .0018 * upperLip * smooth(.029, .008, Math.abs(x)) * smooth(.107, .128, z);
     }
+  }
+
+  // Slide a rest-space point in depth along its sight line from the portrait's
+  // camera, so the side view changes while the front view stays where it is.
+  slide(p, i, dz) {
+    const eye = this.man.cam.pos, k = dz / (p[i + 2] - eye[2]);
+    p[i] += (p[i] - eye[0]) * k; p[i + 1] += (p[i + 1] - eye[1]) * k; p[i + 2] += dz;
+  }
+
+  fitSideOutline(base) {
+    const { depth, under, mouthCorner } = this.profileParams;
+    const full = PROFILE_WIDTH.map(w => w[1]), gone = PROFILE_WIDTH.map(w => w[2]), at = PROFILE_WIDTH.map(w => w[0]);
+    for (let i = 0; i < base.length; i += 3) {
+      const width = Math.abs(base[i]), y = base[i + 1], z = base[i + 2];
+      if (y < 1.53 || y > 1.76 || z < .05 || width > .06) continue;
+      const low = smooth(1.590, 1.572, y);
+      const front = smooth(.098 - .03 * low, .113 - .005 * low, z) * smooth(1.76, 1.72, y);
+      let dz = curve(PROFILE_Y, depth, y) * smooth(curve(at, gone, y), curve(at, full, y), width) * front;
+      // the corners of the mouth wrap round the teeth
+      dz -= mouthCorner * smooth(.010, .022, width) * smooth(.044, .027, width) * Math.exp(-(((y - 1.597) / .013) ** 2)) * smooth(.07, .10, z);
+      base[i + 1] += curve(PROFILE_Z, under, z) / 1000 * smooth(1.574, 1.558, y) * smooth(.052, .022, width) * smooth(.060, .076, z);
+      this.slide(base, i, dz / 1000);
+    }
+  }
+
+  setProfileParams(patch = {}) {
+    if (!this.maps?.face) return;
+    Object.assign(this.profileParams, structuredClone(patch));
+    this.skinBump.value = this.profileParams.skinBump / 1000;
+    const base = this.fitted.slice();
+    this.fitSideOutline(base); fitNeck(base, true);
+    this.base = base; this.applied = null; this.face(0);
+    if (this.hairBuffer) {
+      this.hairBuffer.array.set(this.hairRest()); this.hairBuffer.needsUpdate = true;
+      this.renderer.compute(this.hairInit);
+    }
+    this.root.updateMatrixWorld(true);
   }
 
   morph(w) {
@@ -355,20 +597,25 @@ export class Claudia {
       let x = cur[o] - c[0];
       let y = cur[o + 1] - c[1];
       if (this.maps.face) {
+        const ep = this.eyeParams;
         // Fit the inner corners and lower arc in the reference camera.
         const inner = smooth(.004, .016, -Math.sign(c[0]) * x);
         const rim = smooth(.026, .017, Math.hypot(x, y)) * smooth(.013, .005, Math.abs(y));
-        x += (c[0] > 0 ? -.0018 : .001) * inner * rim;
+        x += (c[0] > 0 ? ep.innerShiftL : ep.innerShiftR) * inner * rim;
+        // Widen the outer corners and taper the upper arch into them.
+        const outer = Math.sign(c[0]) * x;
+        x += Math.sign(c[0]) * (c[0] > 0 ? ep.outerShiftL : ep.outerShiftR) * smooth(-.004, .015, outer) * rim;
         cur[o] = c[0] + x;
         const lower = smooth(-.001, -.005, y) * smooth(-.016, -.008, y);
         const arc = smooth(.016, .002, Math.abs(x));
         const blink = w[c[0] > 0 ? 'eyeBlink_L' : 'eyeBlink_R'] ?? 0;
         const openArc = lower * arc * (1 - smooth(0, 1, blink));
-        const drop = (c[0] > 0 ? .00125 : .00065) * openArc;
+        const drop = (c[0] > 0 ? ep.lowerDropL : ep.lowerDropR) * openArc;
         // Bring the lower rim toward the camera, fading out during blinks.
-        z += .0016 * openArc;
+        z += ep.lowerZ * openArc;
         cur[o + 2] = c[2] + z;
-        y -= drop;
+        const upper = smooth(0, .003, y) * smooth(.012, .006, y);
+        y -= drop + (c[0] > 0 ? ep.upperDropL : ep.upperDropR) * upper * rim * (1 - smooth(0, 1, blink));
         cur[o + 1] = c[1] + y;
       }
       const d = Math.hypot(x, y, z), m = R + gap + .0009 * smooth(R * .5, R * .1, Math.hypot(x, y));
@@ -376,6 +623,16 @@ export class Claudia {
     }
     for (const { src, geo, name } of this.faceMeshes) {
       const p = geo.attributes.position; for (let i = 0; i < src.length; i++) { const a = i * 3, b = src[i] * 3; p.array[a] = cur[b]; p.array[a + 1] = cur[b + 1]; p.array[a + 2] = cur[b + 2]; }
+      if (name === 'h_lash' && this.maps.face) {
+        // Each of the six UV bands runs from tip to root. Curl only the
+        // free ends, relaxing the extra lift as the upper lid closes.
+        const uv = geo.attributes.uv, ep = this.eyeParams;
+        for (let i = 0; i < src.length; i++) {
+          const v = uv.getY(i), tip = smooth(.93, .08, (v * 6) % 1);
+          const fan = smooth(.018, .039, Math.abs(cur[src[i] * 3]));
+          p.array[3 * i + 1] += tip * fan * (v > .5 ? ep.lashCurlUpper * (1 - this.uShut.value) : ep.lashCurlLower);
+        }
+      }
       p.needsUpdate = true; if (name === 'h_gums' || name === 'h_teeth') continue;
       if (name === 'h_skin') this.skinNormals(src, geo);
     }
@@ -397,12 +654,41 @@ export class Claudia {
     n.needsUpdate = true;
   }
 
+  // Each guide strand at rest, relative to the head, with its segment lengths.
+  hairRest() {
+    const H = this.man.hair, n = H.n, K = H.k, q = this.arr('hair.p'), at = this.arr('hair.a'), h = this.bone.head.rest;
+    const p = new Float32Array(n * K * 3), rest = new Float32Array(n * K * 4);
+    for (let i = 0; i < p.length; i++) p[i] = H.lo[i % 3] + q[i] / 65535 * (H.hi[i % 3] - H.lo[i % 3]);
+    if (this.maps.face) this.fitSideHair(p, at, n, K);
+    for (let i = 0; i < n * K; i++) { rest[i * 4] = p[i * 3] - h.x; rest[i * 4 + 1] = p[i * 3 + 1] - h.y; rest[i * 4 + 2] = p[i * 3 + 2] - h.z; }
+    for (let s = 0; s < n; s++) for (let k = 1; k < K; k++) { const a = (s * K + k) * 4; rest[a + 3] = HEAD * Math.hypot(rest[a] - rest[a - 4], rest[a + 1] - rest[a - 3], rest[a + 2] - rest[a - 2]); }
+    return rest;
+  }
+
+  // Shape the bob to the profile portrait: a level hem at the chin, front
+  // locks that curve in to the jaw, and more volume behind the crown.
+  fitSideHair(p, at, n, K) {
+    const f = this.profileParams;
+    for (let s = 0; s < n; s++) {
+      const tip = (s * K + K - 1) * 3, tipY = p[tip + 1], bang = at[s * 4 + 3] > 127;
+      const front = smooth(-.035, .035, p[tip + 2]), top = bang ? 1.75 : 1.67;
+      const lift = bang ? f.fringeLift * smooth(.018, .055, Math.abs(p[tip])) : f.hemBack + (f.hemFront - f.hemBack) * front;
+      for (let k = 1; k < K; k++) {
+        const i = (s * K + k) * 3;
+        const hang = Math.max(0, Math.min(1, (top - p[i + 1]) / Math.max(.01, top - tipY)));
+        p[i + 1] += lift / 1000 * hang;
+        const y = p[i + 1], z = p[i + 2];
+        let dz = -f.crownBack * smooth(1.735, 1.80, y) - f.backVolume * smooth(.03, -.07, z) * Math.exp(-(((y - 1.715) / .085) ** 2));
+        if (!bang) dz += front * (f.lockTip * smooth(1.595, 1.540, y) - f.lockBack * Math.exp(-(((y - 1.625) / .035) ** 2)));
+        this.slide(p, i, dz / 1000);
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ hair: every strand is simulated in a compute shader
   makeHair() {
     const H = this.man.hair, n = H.n, K = H.k, q = this.arr('hair.p'), at = this.arr('hair.a');
-    const rest = new Float32Array(n * K * 4), h = this.bone.head.rest;
-    for (let i = 0; i < n * K; i++) for (let c = 0; c < 3; c++) rest[i * 4 + c] = H.lo[c] + q[i * 3 + c] / 65535 * (H.hi[c] - H.lo[c]) - [h.x, h.y, h.z][c];
-    for (let s = 0; s < n; s++) for (let k = 1; k < K; k++) { const a = (s * K + k) * 4; rest[a + 3] = HEAD * Math.hypot(rest[a] - rest[a - 4], rest[a + 1] - rest[a - 3], rest[a + 2] - rest[a - 2]); }
+    const rest = this.hairRest();
     const info = Float32Array.from(at, v => v / 255);
     this.uHead = uniform(new THREE.Matrix4()); this.uLag = uniform(new THREE.Vector3()); this.uWind = uniform(new THREE.Vector3()); this.uTime = uniform(0);
     // colliders: skull, jaw, neck, shoulders
@@ -410,7 +696,7 @@ export class Claudia {
     const W = 1024, tex = (d, w, f = THREE.RGBAFormat) => { const t = new THREE.DataTexture(d, w, d.length / 4 / w, f, THREE.FloatType); t.needsUpdate = true; return t; };
     let point, meta;
     if (this.gpu) {
-      const R = instancedArray(rest, 'vec4'), pos = instancedArray(n * K, 'vec4'), old = instancedArray(n * K, 'vec4'), I = instancedArray(info, 'vec4');
+      const R = instancedArray(rest, 'vec4'), pos = instancedArray(n * K, 'vec4'), old = instancedArray(n * K, 'vec4'), I = instancedArray(info, 'vec4'); this.hairBuffer = R.value;
       const home = id => this.uHead.mul(vec4(R.element(id).xyz, 1)).xyz;
       this.hairInit = Fn(() => { const p = home(instanceIndex); pos.element(instanceIndex).assign(vec4(p, 0)); old.element(instanceIndex).assign(vec4(p, 0)); })().compute(n * K);
       this.hairStep = Fn(() => {
@@ -649,7 +935,44 @@ export class Claudia {
     if ((e.next -= dt) < 0) { e.next = .5 + Math.random() * 2.2; e.sx = (Math.random() - .5) * .07; e.sy = (Math.random() - .5) * .04; }
     const seen = Math.abs(yaw) < 1.1 ? this.lookAmount : 0, k = this.frozen ? 0 : 1;
     e.yaw = damp(e.yaw, THREE.MathUtils.clamp(yaw, -.5, .5) * seen * k + e.sx * k, 22, dt); e.pitch = damp(e.pitch, THREE.MathUtils.clamp(pitch, -.32, .3) * seen * k + e.sy * k, 22, dt);
-    for (const m of this.eyes) m.rotation.set(-e.pitch, e.yaw, 0, 'YXZ');
+    // Align the neutral visual axis with the portrait while retaining gaze motion.
+    const photo = this.maps.face, ep = this.eyeParams;
+    this.eyes[0].rotation.set(-e.pitch - (photo ? ep.gazePitchL : 0), e.yaw + (photo ? ep.gazeYawL : 0), 0, 'YXZ');
+    this.eyes[1].rotation.set(-e.pitch - (photo ? ep.gazePitchR : 0), e.yaw + (photo ? ep.gazeYawR : 0), 0, 'YXZ');
+  }
+
+  setEyeParams(patch = {}) {
+    Object.assign(this.eyeParams, patch);
+    const ep = this.eyeParams, eu = this.eyeUniforms;
+    if (eu) {
+      const setSrgb = (u, r, g, b) => u.value.setRGB(r, g, b, THREE.SRGBColorSpace);
+      setSrgb(eu.irisBase, ep.irisBaseR, ep.irisBaseG, ep.irisBaseB);
+      setSrgb(eu.irisLight, ep.irisLightR, ep.irisLightG, ep.irisLightB);
+      setSrgb(eu.irisRing, ep.irisRingR, ep.irisRingG, ep.irisRingB);
+      setSrgb(eu.pupil, ep.pupilR, ep.pupilG, ep.pupilB);
+      setSrgb(eu.scleraBase, ep.scleraBaseR, ep.scleraBaseG, ep.scleraBaseB);
+      setSrgb(eu.scleraCorner, ep.scleraCornerR, ep.scleraCornerG, ep.scleraCornerB);
+      setSrgb(eu.lashColor, ep.lashR, ep.lashG, ep.lashB);
+      eu.eyeTint.value.set(ep.eyeTintR, ep.eyeTintG, ep.eyeTintB);
+      eu.rimTint.value.set(ep.rimTintR, ep.rimTintG, ep.rimTintB);
+      for (const k of [
+        'irisRadius', 'irisEdgeOut', 'irisEdgeIn', 'irisRingStart', 'irisFiberLo', 'irisFiberHi', 'irisLowerGlow',
+        'pupilOut', 'pupilIn', 'scleraCornerLo', 'eyeCornerLo', 'eyeCornerDark',
+        'eyeLidShadowLo', 'eyeLidShadowHi', 'eyeLidShadow', 'eyeTopShadowLo', 'eyeTopShadowHi', 'eyeTopShadow',
+        'eyeClearcoat', 'eyeSpec', 'eyeRoughness', 'tearOpacity',
+        'cornerXScale', 'cornerYOff', 'cornerRadOut', 'cornerRadIn', 'cornerDark',
+        'rimYOff', 'rimCurve', 'rimWidthOut', 'rimWidthIn', 'rimStrength',
+        'ductX', 'ductY', 'ductStrength', 'rimInwardHi', 'rimInwardLo',
+        'upperLinerY', 'upperLinerCurve', 'upperLinerWidth', 'upperLinerDark', 'upperLinerOuterBias',
+        'lashDensityUpper', 'lashDensityLower', 'lashLowerWarp', 'lashWidthRoot', 'lashWidthTip', 'lashLowerWidthScale',
+        'lashLowerTipScale', 'lashLowerAlpha', 'lashAlpha', 'lashRndLo', 'lashRndHi',
+        'lashLowerDuctLo', 'lashLowerDuctHi', 'lashLowerCutHi', 'lashLowerCutLo', 'lashLowerStrandVar',
+      ]) eu[k].value = ep[k];
+    }
+    this.applied = null;
+    this.gaze(0);
+    this.face(0);
+    this.root.updateMatrixWorld(true);
   }
 
   face(dt) {
@@ -662,9 +985,9 @@ export class Claudia {
     for (const s of ['_L', '_R']) add((e.pitch > 0 ? 'eyeLookUp' : 'eyeLookDown') + s, Y * .9);
     if (!this.frozen) { add('eyeWide_L', .03); add('eyeWide_R', .03); add('browInnerUp_L', Math.max(0, e.pitch) * .5); add('browInnerUp_R', Math.max(0, e.pitch) * .5); add('mouthSmile_L', .05 + .03 * Math.sin(this.clock * .5)); add('mouthSmile_R', .05); }
     // Fade the wider photo pose out as the eyelids close.
-    for (const key of ['eyeBlink_L', 'eyeBlink_R']) {
+    for (const [key, openKey] of [['eyeBlink_L', 'openL'], ['eyeBlink_R', 'openR']]) {
       const openness = 1 - Math.min(1, w[key] ?? 0);
-      add(key, this.maps.face ? -.22 * openness : -.13);
+      add(key, this.maps.face ? this.eyeParams[openKey] * openness : -.13);
     }
     for (const s of ['_L', '_R']) if (w['eyeBlink' + s]) { w['eyeBlink' + s] = Math.min(1, w['eyeBlink' + s]); const o = 1 - w['eyeBlink' + s]; for (const k of ['eyeSquint', 'eyeWide', 'eyeLookDown', 'eyeLookUp']) if (w[k + s]) w[k + s] *= o; }
     add('jawOpen', -.055 * (1 - Math.min(1, (w.jawOpen ?? 0) * 8)));
@@ -734,3 +1057,4 @@ export class Claudia {
   setLights(list) { list.forEach((l, i) => { this.lights.dir[i].copy(l.position).sub(l.target.position).normalize(); this.lights.col[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * (l.visible ? 1 : 0)); }); }
   get triangles() { let n = 0; this.root.traverse(o => { if (o.isMesh && o.visible) n += (o.geometry.index ?? o.geometry.attributes.position).count / 3 * (o.count ?? 1); }); return n; }
 }
+
