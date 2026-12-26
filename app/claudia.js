@@ -258,7 +258,7 @@ export class Claudia {
       for (let i = 0; i < src.length; i++) for (let c = 0; c < 3; c++) base[src[i] * 3 + c] = p[i * 3 + c];
       return { src, geo: this.parts[k].geometry, name: k };
     });
-    if (this.maps.face) this.fitPhotoJaw(base);
+    if (this.maps.face) this.fitPhotoLowerFace(base);
     this.base = base; this.cur = base.slice(); this.shapes = {};
     for (const [name, mx, len] of this.man.shapes) this.shapes[name] = { i: this.arr('x_' + name + '.i'), d: this.arr('x_' + name + '.d'), k: mx / 32767, len };
     // merged triangles for normals that ignore uv seams
@@ -270,7 +270,7 @@ export class Claudia {
     this.applied = null; this.morph({});
   }
 
-  fitPhotoJaw(base) {
+  fitPhotoLowerFace(base) {
     // The front silhouette is widest relative to the portrait at the jaw
     // angles. Taper the correction into the chin, cheeks and neck.
     for (let i = 0; i < base.length; i += 3) {
@@ -283,6 +283,18 @@ export class Claudia {
       base[i] -= .0008 * chin;
       const corner = Math.exp(-(((Math.abs(x) - .019) / .008) ** 2));
       base[i + 1] += (.0006 + .0012 * corner) * chin;
+      // Retract the chin pad gradually below the lower lip.
+      const pad = smooth(.04, .012, Math.abs(x)) * smooth(1.585, 1.563, y) * smooth(.07, .112, z);
+      base[i + 2] -= .002 * pad;
+      base[i + 1] -= .001 * chin;
+
+      // Compress the lip border toward the closed seam, preserving the
+      // opening and carrying the inner mouth with the moving corners.
+      const seam = 1.596 - .002 * smooth(.006, .026, Math.abs(x));
+      const height = y - seam;
+      const lip = smooth(.041, .024, Math.abs(x)) * smooth(.028, .014, Math.abs(height)) * smooth(.102, .12, z);
+      base[i] -= .0018 * smooth(0, .025, x) * lip;
+      base[i + 1] -= height * .105 * lip;
     }
   }
 
@@ -297,7 +309,8 @@ export class Claudia {
     }
     const R = this.man.eyes.r;
     for (const { c, v } of this.lids) for (const [i, gap] of v) {
-      const o = i * 3, z = cur[o + 2] - c[2];
+      const o = i * 3;
+      let z = cur[o + 2] - c[2];
       let x = cur[o] - c[0];
       let y = cur[o + 1] - c[1];
       if (this.maps.face) {
@@ -309,7 +322,11 @@ export class Claudia {
         const lower = smooth(-.001, -.005, y) * smooth(-.016, -.008, y);
         const arc = smooth(.016, .002, Math.abs(x));
         const blink = w[c[0] > 0 ? 'eyeBlink_L' : 'eyeBlink_R'] ?? 0;
-        const drop = (c[0] > 0 ? .00125 : .00065) * lower * arc * (1 - smooth(0, 1, blink));
+        const openArc = lower * arc * (1 - smooth(0, 1, blink));
+        const drop = (c[0] > 0 ? .00125 : .00065) * openArc;
+        // Bring the lower rim toward the camera, fading out during blinks.
+        z += .0016 * openArc;
+        cur[o + 2] = c[2] + z;
         y -= drop;
         cur[o + 1] = c[1] + y;
       }
