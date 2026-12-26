@@ -1,0 +1,162 @@
+// The studio's controls. Everything here only talks to the character through its public handles.
+import { claudia as C, renderer, scene, camera, controls, THREE, size, tick, setLight, LIGHTS, SHOTS, compare, comparing, trail } from './studio.js';
+
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const both = (k, v) => ({ [k + '_L']: v, [k + '_R']: v });
+
+const MOVES = { idle: 'Stand', walk: 'Walk', dance: 'Dance', charleston: 'Charleston', talk: 'Chat', wave: 'Wave', bow: 'Bow' };
+const MOODS = {
+  Calm: {},
+  Warm: { ...both('mouthSmile', .5), ...both('cheekSquint', .35), ...both('eyeSquint', .22) },
+  Amused: { mouthSmile_L: .62, mouthSmile_R: .2, ...both('eyeSquint', .3), browOuterUp_L: .35, mouthDimple_L: .4 },
+  Laughing: { ...both('mouthSmile', .7), jawOpen: .34, ...both('cheekSquint', .7), ...both('eyeSquint', .6), ...both('mouthUpperUp', .28) },
+  Doubtful: { browDown_L: 1, browOuterUp_R: 1, browInnerUp_R: .4, eyeSquint_L: .6, mouthLeft: .45, mouthFrown_R: .35, ...both('mouthPress', .3) },
+  Surprised: { ...both('browOuterUp', .8), ...both('browInnerUp', .8), ...both('eyeWide', .6), jawOpen: .28, mouthFunnel: .35 },
+  Sad: { ...both('browInnerUp', 1), ...both('mouthFrown', .75), ...both('eyeLookDown', .25), mouthShrugLower: .35 },
+  Fierce: { ...both('browDown', 1.15), ...both('eyeSquint', .55), ...both('noseSneer', .75), ...both('mouthPress', .5), ...both('mouthFrown', .2) },
+};
+const MUSCLES = { Brows: ['browInnerUp', 'browOuterUp'], Eyelids: ['eyeBlink'], Smile: ['mouthSmile'], Jaw: ['jawOpen'], Pout: ['mouthPucker'] };
+const COLOURS = {
+  Coat: ['coat', { 'Slate grey': 0x59636b, Black: 0x1d1e21, Oat: 0xb9ab93, 'Deep green': 0x3c5148 }],
+  Top: ['top', { White: 0xf0f5f8, Black: 0x1b1c1f, 'Pale blue': 0x9fb6c4 }],
+  Trousers: ['pants', { Black: 0x17181b, Stone: 0x8f897c, Denim: 0x33465c }],
+};
+const LAYERS = {
+  Hair: ['hair', 'clip'], Face: ['h_skin', 'h_mouth', 'h_sock', 'h_gums', 'h_teeth', 'h_tear', 'h_lash', 'eyeL', 'eyeR'],
+  Clothes: ['body', 'top', 'pants', 'shoes', 'coat', 'skirt'],
+};
+
+const button = (id, text, onClick) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = text; b.onclick = onClick; return b; };
+const press = (group, id) => { for (const b of group.querySelectorAll('button:not(#compare)')) b.setAttribute('aria-pressed', b.id === id); };
+const slug = s => s.toLowerCase().replace(/\W+/g, '-');
+function toggle(id, text, on, change) {
+  const l = document.createElement('label'); l.className = 'row'; l.htmlFor = id; l.append(text);
+  const i = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'switch', id, checked: on }); i.onchange = () => change(i.checked); l.append(i); return l;
+}
+
+// ---- motion
+let home = 'idle';
+function move(n) { leaveSheet(); home = C.mot.clips[n].loop ? n : 'idle'; C.after = home; C.play(n); press($('moves'), 'move-' + n); }
+
+// ---- expressions
+const amount = {};
+function mood(n) {
+  leaveSheet(); C.mood = { ...MOODS[n] }; press($('moods'), 'mood-' + slug(n));
+  for (const [k, shapes] of Object.entries(MUSCLES)) { const v = C.mood[shapes[0]] ?? C.mood[shapes[0] + '_L'] ?? 0; amount[k].value = v * 100; }
+}
+function muscle(k) {
+  leaveSheet(); const v = amount[k].value / 100; press($('moods'), '');
+  for (const s of MUSCLES[k]) for (const n of [s, s + '_L', s + '_R']) if (C.shapes[n]) C.mood[n] = v;
+}
+
+// ---- speech: the browser's own voice sets the pace, or she mouths it silently
+const synth = window.speechSynthesis;
+let turn = 0;
+function hush() { turn++; try { synth?.cancel(); } catch { /* no voice here */ } C.speech = null; $('speak').textContent = 'Say it'; if (C.clip === 'talk' && home !== 'talk') C.play(home); }
+function speak() {
+  if (C.speech || $('speak').textContent === 'Stop') return hush();
+  const text = $('line').value.trim(); if (!text) return $('line').focus();
+  leaveSheet(); const me = ++turn; $('speak').textContent = 'Stop'; $('voiceNote').textContent = '';
+  if (C.clip === 'idle') C.play('talk', .6);
+  C.onSpoken = () => { if (me === turn && !talking) hush(); };
+  let talking = false, begun = false;
+  const silent = why => { if (me !== turn || begun) return; begun = true; talking = false; $('voiceNote').textContent = why; C.say(text); };
+  if (!$('voice').checked || !synth) return silent(synth ? '' : 'This browser has no built-in voice, so she mouths it silently.');
+  try {
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.pitch = 1.05;
+    u.onstart = () => { if (me !== turn || begun) return; begun = talking = true; C.say(text, Math.max(.8, text.length / 15)); };
+    u.onboundary = e => { if (me === turn && talking && e.name !== 'sentence') C.sync(text.slice(0, e.charIndex).split(/[^A-Za-z]+/).filter(Boolean).length); };
+    u.onend = () => { if (me === turn) { talking = false; if (begun) hush(); } };
+    u.onerror = () => { if (me === turn) { talking = false; silent('The browser blocked its voice here, so she mouths it silently.'); } };
+    synth.cancel(); synth.speak(u);
+    setTimeout(() => { if (me === turn && !begun) { synth.cancel(); silent('No voice answered, so she mouths it silently.'); } }, 1500);
+  } catch { silent('No voice is available here, so she mouths it silently.'); }
+}
+
+// ---- camera
+let glide = null;
+function shot(n) {
+  leaveSheet(); press($('view'), 'shot-' + n); const [p, t] = SHOTS[n], k = Math.max(1, (n === 'full' ? .6 : .78) / camera.aspect);
+  const to = new THREE.Vector3(...t), at = new THREE.Vector3(...p).sub(to).multiplyScalar(k).add(to);
+  glide = { t: calm ? 1 : 0, p0: camera.position.clone().sub(trail), t0: controls.target.clone().sub(trail), p1: at, t1: to };
+}
+export function travel(dt) {
+  if (!glide) return; glide.t = Math.min(1, glide.t + dt / .8); const e = 1 - (1 - glide.t) ** 3;
+  camera.position.lerpVectors(glide.p0, glide.p1, e).add(trail); controls.target.lerpVectors(glide.t0, glide.t1, e).add(trail); if (glide.t === 1) glide = null;
+}
+function sheet(on) {
+  if (on === comparing) return; if (on) { hush(); C.play('idle', .01); glide = null; for (const k of Object.keys(LAYERS)) { const i = $('layer-' + slug(k)); if (!i.checked) i.click(); } if ($('layer-mesh').checked) $('layer-mesh').click(); if ($('layer-bones').checked) $('layer-bones').click(); }
+  compare(on); $('compare').setAttribute('aria-pressed', on); $('compare').textContent = on ? 'Back to the studio' : 'Compare with her sheet'; $('coatOn').disabled = on; document.body.classList.toggle('comparing', on);
+  if (on) { litBy = lit; light('flash'); for (const n of Object.keys(SHOTS)) $('shot-' + n).setAttribute('aria-pressed', false); } else light(litBy);
+  if (on) { press($('moves'), 'move-idle'); home = 'idle'; press($('moods'), 'mood-calm'); for (const i of Object.values(amount)) i.value = 0; }
+}
+const leaveSheet = () => sheet(false);
+
+// ---- layers
+let bones = null;
+function skeleton(on) {
+  if (on && !bones) { bones = new THREE.SkeletonHelper(C.root); bones.material = new THREE.LineBasicNodeMaterial({ color: 0xd97757, depthTest: false, transparent: true }); bones.renderOrder = 9; scene.add(bones); }
+  if (bones) bones.visible = on;
+}
+function mesh(on) { for (const m of new Set(Object.entries(C.parts).filter(([k]) => k !== 'hair').map(([, p]) => p.material))) { m.wireframe = on; m.needsUpdate = true; } }
+
+function build() {
+  for (const [k, n] of Object.entries(MOVES)) $('moves').append(button('move-' + k, n, () => { hush(); move(k); }));
+  for (const n of Object.keys(MOODS)) $('moods').append(button('mood-' + slug(n), n, () => mood(n)));
+  for (const k of Object.keys(MUSCLES)) {
+    const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 100, value: 0, id: 'muscle-' + slug(k) });
+    l.className = 'row'; l.htmlFor = i.id; l.append(k, i); i.oninput = () => muscle(k); amount[k] = i; $('muscles').append(l);
+  }
+  for (const [k, L] of Object.entries(LIGHTS)) $('lights').append(button('light-' + k, L.name, () => { leaveSheet(); light(k); }));
+  for (const [name, [part, set]] of Object.entries(COLOURS)) {
+    const row = document.createElement('div'), group = document.createElement('div'); row.className = 'swatch'; row.append(name, group); group.setAttribute('role', 'group'); group.setAttribute('aria-label', name + ' colour');
+    for (const [n, c] of Object.entries(set)) {
+      const b = button(`${part}-${slug(n)}`, '', () => { leaveSheet(); C.tint[part].value.set(c); press(group, b.id); }), i = document.createElement('i');
+      i.style.setProperty('--c', '#' + c.toString(16).padStart(6, '0')); b.append(i); b.setAttribute('aria-label', n); b.title = n; group.append(b);
+    }
+    press(group, group.firstChild.id); $('swatches').append(row);
+  }
+  for (const [k, parts] of Object.entries(LAYERS)) $('layers').append(toggle('layer-' + slug(k), k, true, on => {
+    for (const p of parts) C.parts[p].visible = on; C.resetSim = true;
+    if (k === 'Clothes') { C.wear(on && $('coatOn').checked); $('coatOn').disabled = !on; if ($('layer-bones').checked === on) $('layer-bones').click(); }   // with nothing on, show the rig instead
+  }));
+  $('layers').append(toggle('layer-bones', 'Skeleton', false, skeleton), toggle('layer-mesh', 'Wireframe', false, mesh));
+  $('coatOn').onchange = e => C.wear(e.target.checked);
+  $('eyes').onchange = e => { C.lookAmount = e.target.checked ? 1 : 0; };
+  $('wind').oninput = e => { const w = e.target.value / 100; C.uWind.value.set(-.0042 * w, .0003 * w, -.0016 * w); };
+  $('talk').onsubmit = e => { e.preventDefault(); speak(); };
+  $('voice').onchange = () => { $('voiceNote').textContent = ''; };
+  for (const n of Object.keys(SHOTS)) $('shot-' + n).onclick = () => shot(n);
+  $('compare').onclick = () => { const on = !comparing; sheet(on); if (!on) shot('face'); };
+  $('wipeAt').oninput = e => $('sheet').style.setProperty('--at', e.target.value + '%');
+  controls.addEventListener('start', () => { glide = null; press($('view'), ''); });
+
+  const cards = [...document.querySelectorAll('#cards section')];
+  const open = c => { for (const s of cards) { s.classList.toggle('open', s === c); $('tab-' + s.id).setAttribute('aria-selected', s === c); } $('cards').scrollTop = 0; };
+  for (const c of cards) { const b = button('tab-' + c.id, c.dataset.tab, () => open(c)); b.setAttribute('role', 'tab'); b.setAttribute('aria-controls', c.id); $('tabs').append(b); }
+  open(cards[0]);
+}
+let lit = 'flash', litBy = 'flash';
+function light(n) { lit = n; setLight(n); document.body.classList.toggle('night', n === 'stage'); press($('lights'), 'light-' + n); }
+
+// ---- the loop, which eases the resolution down if the machine is struggling
+export function start(loop = true) {
+  build(); light('flash'); press($('moves'), 'move-idle'); press($('moods'), 'mood-calm'); press($('view'), 'shot-face');
+  shot('bust'); glide.t = 1;
+  $('counts').textContent = `${C.strands.toLocaleString('en')} hair strands and ${Math.round(C.triangles / 1000).toLocaleString('en')} thousand triangles.`;
+  new ResizeObserver(() => size()).observe($('stage'));
+  let last = performance.now(), n = 0, since = last, slow = 0, quick = 0, dropped = false, shown = false;
+  const engine = C.gpu ? 'WebGPU, hair simulated on the graphics card' : 'WebGL 2 fallback, hair styled but not simulated';
+  $('status').textContent = engine;
+  if (loop) renderer.setAnimationLoop(now => {
+    const dt = Math.min(.1, (now - last) / 1000); last = now; travel(dt); tick(dt); renderer.render(scene, camera);
+    if (!shown) { shown = true; $('wait').classList.add('gone'); setTimeout(() => $('wait').remove(), 600); since = now; n = 0; }
+    if (++n && now - since > 1000) {
+      const fps = n * 1000 / (now - since); $('status').textContent = `${engine}, ${Math.round(fps)} frames a second`; n = 0; since = now;
+if (document.hidden) return;
+      // draw as finely as this machine can keep up with: more pixels than the screen has, if there is room
+      slow = fps < 40 ? slow + 1 : 0; quick = fps > 55 ? quick + 1 : 0;
+      if (slow > 2 && size.level > 0) { size.level--; dropped = true; slow = 0; size(); } else if (quick > 2 && !dropped && size.level < size.steps.length - 1) { size.level++; quick = 0; size(); }
+    }
+  });
+}

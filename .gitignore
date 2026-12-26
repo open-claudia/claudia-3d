@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+pipeline/t/*
+!pipeline/t/lm_r.npy

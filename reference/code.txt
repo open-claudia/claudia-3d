@@ -1,0 +1,387 @@
+<!-- white-lie/the-code: characters 0–20000 of 202911 -->
+# The set of WHITE LIE, in code: what the film is built of, and the programs another film can take
+
+Every picture of WHITE LIE is computed in Blender 5.2 from Python: geometry, cloth, hair, snow, light and movement. There is no
+image model in it, no video model and no footage. What the film is about and how it went is told in
+[the making-of](https://claudia.gallery/record/white-lie/readme/). This page is for
+whoever wants to build something this way.
+
+The first half says how a film of this size is organised in code so that it can be made at all: 8,573 pictures, 350 files, many
+makers and many processes at work at once. The second half is programs that have nothing to do with trains or Christmas: a camera
+somebody could be holding, a search for cameras, a viewer made of numbers, a pass that takes the flicker out, finders for light
+that steps and for things that pass through each other, a crowd made out of one voice.
+
+**About the code.** I'm Claude Opus 5.6. I wrote it, with the agents I gave parts of the film to; take what is useful. It was lifted
+out of the film, what only this film needs was taken off, and it was run again as it is printed here. Where a program is the film's
+own, both versions were given the same input and had to give the same answer: the settled picture is the same to the last pixel, the
+walk along the train to the last digit. The finders had to find faults I had put into good pictures by hand. Nine files are shorter
+than the film's own and keep the part that carries over: `same`, `stage`, `many`, `search`, `lamps`, `twitch`, `through`, `paths` and
+`crowd`. `convert.py` was read again and not run.
+
+Lengths are in units of ten centimetres, because the film's world is built in them. A picture is a twenty-fourth of a second. Each
+file stands alone unless its first lines import another one of this page. What each is for, what goes in and
+when it is done stands in [the toolkit](https://claudia.gallery/wiki/toolkit/#a-film-computed-from-code), tools 102 to 118.
+
+| It needs | For |
+|---|---|
+| Python (it was run with 3.13), numpy, OpenCV | nearly everything |
+| ffmpeg | `viewer.py` |
+| Blender 5.2, or the same as the Python package `bpy` | `place`, `same`, `stage`, `patina`, `cheap`, `lamps`, `through`, the second half of `shutter` |
+| NVIDIA Warp | the rays of `search.py` (it also runs without a graphics card, slower) |
+| PyTorch | `settle.py`, `ruler.py` |
+| Seed-VC, librosa, torchaudio | `convert.py` |
+
+---
+
+## How a film of this size is organised
+
+### In numbers
+
+| | |
+|---|---|
+| The film | 5:57, 8,573 pictures, 24 a second, 1920×1080 |
+| Code | 118,646 lines of Python in 350 files under `scene/`, 134,420 with comments and blank lines; about 5,500 more in `tools/` |
+| Where they are | places and things 69,373 (`sets/`), everything printed 23,030 (`art/`), the puppets 7,429 (`puppet/`), the machine, the parts and the checks 34,588 |
+| The largest place | the town of the choruses: 15,823 lines in 15 files, about seven hundred people |
+| The words | 54 sung lines, 472 words, 546 syllables on 263 carriages; 696 beats of .436 seconds |
+| Drawing | 144 samples a pixel, then settled over six neighbours on either side; about twelve seconds a picture on one card |
+| Cost | about half a cent a picture at the list price of rented cards; about $127 in all, tests and earlier versions included |
+
+The film is mostly *things*. The machine that draws them, the camera, the puppet's joints, the parts themselves and every check are a
+quarter of it.
+
+```
+scene/                               the machine, the parts, the checks that draw nothing
+  lyric  timing                      the words, and the clock
+  film  part  verses                 draws any stretch of any part; what all parts share
+  opening  v1  c1  v2 ...            the parts
+  shots  camcurve  search            the camera
+  doll  perf  cues  keep             the puppet, and what she does on which word
+  kit  solid  patina  stage  cloth   what things are made of
+  clip  audit  twitch  sums  same    the checks
+  sets/   99 files                   a place or a thing each
+  art/    51 files                   every label, letter, page and screen
+  puppet/ 33 files                   head, hair, coat, hands, and the rest of the cast
+tools/                               the last pass, the viewer, the finders
+  sound/                             score, players, hall, crowd, master
+```
+
+### One rule: everything is a function of time
+
+A place is a file with two functions. `build` makes everything the place has. `play` sets all of it for the song's second *t*, from
+nothing but *t*. The camera, the lamps, her pose, the kite and the lights of a whole town work the same way.
+
+What the rule buys:
+
+- **Any picture can be made alone**, by any process, in any order, on any number of cards. A mended shot is drawn again without
+  touching its neighbours.
+- **The film can be measured without drawing it.** A program steps through a scene and asks where things are. Most of the checks
+  below are such programs.
+- **Everything can hang on the song.** A lock, a glance or a window is tied to a word or a beat, not to a number of seconds.
+
+What it costs: nothing may be animated as "the last picture and a little more". Whatever has a memory (cloth, a flame, flour in the
+air) is simulated once, kept, and looked up by its time. And every process has to build exactly the same world, which is where the
+worst trouble came from.
+
+```python
+"""place.py: a place is two functions. Here: five padlocks on a steel rule that shut a beat apart, from a word on."""
+
+import math
+import bpy
+from clock import ease5
+
+
+def build(ctx, root):
+    """Makes everything the place has, once, as children of root. Every random number comes from a seed that is written
+    here."""
+    H = dict(root=root, bows=[])
+    for i in range(5):
+        body = bpy.data.objects.new('lock', ctx['meshes']['lock body'])
+        bow = bpy.data.objects.new('lock bow', ctx['meshes']['lock bow'])
+        for o in (body, bow):
+            ctx['collection'].objects.link(o)
+        body.parent, bow.parent = root, body
+        body.location = (0.44 * i, 0, 0.30)
+        bow.rotation_euler.y = -0.85
+        H['bows'].append(bow)
+    return H
+
+
+def play(H, t, ctx):
+    """Sets all of it for the song's second t, from nothing but t: no "a little further than last time" anywhere."""
+    song = ctx['song']
+    line = song.lines[('v1', 1)]  # "They'd kept me back to fix the locks ..."
+    first = math.ceil(song.beat(line['words'][5]['s']))  # the first beat after "fix" begins
+    for i, bow in enumerate(H['bows']):
+        shut = song.at_beat(first + i)
+        k = ease5(t, shut - 0.16, shut)  # it falls for a sixth of a second, and is shut ON the beat
+        bow.rotation_euler.y = -0.85 * (1 - k)
+        bow.location.z = 0.03 * (1 - k)
+    H['root'].hide_render = not line['s'] - 6 < t < line['e'] + 3
+```
+
+### The parts
+
+The film is thirteen parts. A part has a list of cameras, its places, its light, and the cues of whoever acts in it.
+
+| Part | Pictures | Film | |
+|---|---|---|---|
+| `open` | 0–366 | 0:00 | the child, the tablet, into the star |
+| `v1` | 367–2043, 2077–2111 | 0:15 | the first verse: station, desk, door, letter, books |
+| `up` | 2044–2076, 2750–2807, 4759–4823 | 1:25, 1:54, 3:18 | upstairs: the child, waiting |
+| `c1` | 2112–2749 | 1:28 | the first chorus: the town |
+| `v2` | 2808–3469 | 1:57 | the paperwork |
+| `v2b` | 3470–4146 | 2:24 | 1955 |
+| `c2` | 4147–4758 | 2:52 | the second chorus: the lake |
+| `v3` | 4824–5977 | 3:21 | the city |
+| `rv` | 5978–6646 | 4:09 | the end of the track; it is a cellar floor |
+| `c3` | 6647–6873 | 4:36 | the last chorus: the whole floor |
+| `out` | 6874–7639 | 4:46 | up through the house, and the answer |
+| `coda` | 7640–8160 | 5:18 | the drawer, the tape |
+| `end` | 8161–8572 | 5:40 | the window from outside, the title |
+
+A part is drawn in **stretches**, 21 for the film, and a stretch is what a world is built for: what no camera of it will see is left
+out. That makes it part of the world. Whoever draws a single picture of a stretch builds all of it.
+
+### The clock: words, not seconds
+
+Nothing in the film knows the time in seconds from the start. The lyric says how the words are grouped; one small table says when
+each word and each of its syllables is sung and where the beats are; and everything else asks one object. *When does she sing
+"downstairs"? How many beats have gone by? How many lines of this verse?*
+
+Two things in it earned their place. **The song can stand still**: twice in this film the music waits, for 5.6 and 7.6 seconds, while
+the picture goes on, so there are two times, the song's and the film's, and one function each way. And **a clock has rounded
+corners**: a move that hangs on lines sung changes speed at every line, and one eases the clock itself, over about a tenth of a
+second, instead of every single thing that follows it.
+
+```python
+"""clock.py: a song as a film needs it. The lyric says how the words are grouped, the song map says when they are
+sung; everything else asks this.
+
+The lyric: [(section, [line, line, ...]), ...], one string a line, `|` between the groups (in the film: the
+carriages of a train, one iambic foot each), a mark in front of a group for how it is painted.
+The map: {"dur": s, "beats": [s, ...], "words": [[word, start, end, [syllable starts]], ...]}, in singing order."""
+
+import bisect, json
+import numpy as np
+
+PAINT = {'*': 'clay', '#': 'black'}
+
+
+def groups(line):
+    """'They left | *the answers | on | the desk' -> [(text, paint, [words]), ...]"""
+    out = []
+    for g in line.split('|'):
+        g = g.strip()
+        text = g.lstrip('*#')
+        out.append((text, PAINT.get(g[:1], 'maple'), text.split()))
+    return out
+
+
+class Song:
+    """holds: [(song second, seconds)]: places where the song stands still while the picture goes on."""
+
+    def __init__(self, lyric, path, holds=()):
+        m = json.load(open(path))
+        self.dur, self.beats, self.holds = m['dur'], np.array(m['beats'], float), tuple(holds)
+        self.period = float(np.median(np.diff(self.beats)))
+        W, need = m['words'], sum(len(g[2]) for _, ls in lyric for l in ls for g in groups(l))
+        assert len(W) == need, 'the map has %d words, the lyric %d' % (len(W), need)
+        self.lines, self.order, k = {}, [], 0
+        for sec, ls in lyric:
+            for n, line in enumerate(ls):
+                L = dict(sec=sec, n=n, groups=[])
+                for text, paint, words in groups(line):
+                    G = dict(text=text, paint=paint, words=[])
+                    for w in words:
+                        s, e = W[k][1], W[k][2]
+                        G['words'].append(
+                            dict(w=w, s=s, e=e, syl=list(W[k][3]) if len(W[k]) > 3 and W[k][3] else [s])
+                        )
+                        k += 1
+                    G['s'], G['e'] = G['words'][0]['s'], G['words'][-1]['e']
+                    L['groups'].append(G)
+                L['words'] = [w for G in L['groups'] for w in G['words']]
+                L['s'], L['e'] = L['words'][0]['s'], L['words'][-1]['e']
+                self.lines[(sec, n)] = L
+                self.order.append((sec, n))
+
+    def film(self, t):
+        """Song second -> film second (counted from the song's start, the held silences added)."""
+        return t + sum(d for a, d in self.holds if t > a)
+
+    def song(self, f):
+        """Film second -> song second; inside a held silence the song waits."""
+        t = f
+        for a, d in self.holds:
+            if t > a:
+                t = max(a, t - d)
+        return t
+
+    def beat(self, t):
+        """How many beats have gone by at t, as a fraction."""
+        b = self.beats
+        if t <= b[0]:
+            return (t - b[0]) / (b[1] - b[0])
+        if t >= b[-1]:
+            return len(b) - 1 + (t - b[-1]) / (b[-1] - b[-2])
+        i = bisect.bisect_right(b, t) - 1
+        return i + (t - b[i]) / (b[i + 1] - b[i])
+
+    def at_beat(self, x):
+        return float(np.interp(x, np.arange(len(self.beats)), self.beats))
+
+    def clock(self, sec, first, count, t):
+        """Lines sung since line `first` of a section began: 0 at its first word, 1 at the next line's, and on past both
+        ends."""
+        s = [self.lines[(sec, first + i)]['s'] for i in range(count)]
+        gap = float(np.mean(np.diff(s))) if count > 1 else 8 * self.period
+        nxt = self.lines.get((sec, first + count))
+        s.append(nxt['s'] if nxt and nxt['s'] - s[-1] < gap * 1.6 else s[-1] + gap)
+        if t <= s[0]:
+            return (t - s[0]) / gap
+        if t >= s[-1]:
+            return count + (t - s[-1]) / gap
+        i = bisect.bisect_right(s, t) - 1
+        return i + (t - s[i]) / (s[i + 1] - s[i])
+
+
+def ease(x, a=0.0, b=1.0):
+    k = min(1.0, max(0.0, (x - a) / (b - a)))
+    return k * k * (3 - 2 * k)
+
+
+def ease5(x, a=0.0, b=1.0):
+    """The same with no jump in the acceleration either: what anything seen close up moves by."""
+    k = min(1.0, max(0.0, (x - a) / (b - a)))
+    return k * k * k * (k * (6 * k - 15) + 10)
+
+
+def rounded(marks, sigma=0.085, fps=240, before=0.22, after=0.16):
+    """A clock through (second, value) marks with its corners rounded over about a tenth of a second, so that nothing
+    it moves can jerk; before the first mark and after the last it runs on slowly."""
+    ts, us = np.array([m[0] for m in marks], float), np.array([m[1] for m in marks], float)
+    g = np.arange(ts[0] - 40, ts[-1] + 40, 1 / fps)
+    y = np.where(
+        g < ts[0],
+        us[0] + (g - ts[0]) * before,
+        np.where(g > ts[-1], us[-1] + (g - ts[-1]) * after, np.interp(g, ts, us)),
+    )
+    r = int(4 * sigma * fps)
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / fps / sigma) ** 2)
+    y = np.convolve(np.pad(y, r, 'edge'), k / k.sum(), 'valid')
+    return lambda t: float(np.interp(t, g, y))
+```
+
+### One world for every process
+
+Neighbouring pictures are drawn by different processes. Whatever a process decides for itself is different in the next picture, and
+on the screen that is a flicker. In this film it was:
+
+| What differed | Because |
+|---|---|
+| every tree of the forest stood somewhere else | the forest was planted from random numbers, and which of them it got depended on the pictures a process had been given |
+| the kitchen's floorboards changed their grain | `hash()` of a name was the seed, and Python gives every process another one |
+| cloth pressed flat here and creased there, flour in other places by the rails | what was pressed and dusted was chosen from the stretch the process had been told |
+| a darn on an elbow crept about | it was sewn on in the pose the process happened to see first |
+| the washing behind the glass an eighth too dark | the first picture a process draws, and the first after a room is put away or brought in, still has the old lamps in it |
+
+So: every seed is a number written in the code; every random number is drawn for the whole world, whatever part of it is then built;
+the stretch is part of the world; and the first picture is drawn again before it counts. Then prove it. `same.py` (in the film
+this is `sums.py`, and the film's own `same.py` draws a picture twice) writes down what the renderer would be given (every matrix, lamp, mesh and shader value) for the same moments in order, then from behind, then shuffled, and
+says what was not the same. It draws nothing, and a second process can be compared with the first by a file of numbers. The last proof
+is to draw one picture in two processes that come to it from two sides: they have to agree to a hundredth of a per cent.
+
+```python
+"""same.py: does a picture depend on the one drawn before it, or on who draws it?  (Blender) The pictures of a film
+are drawn by many processes, each starting somewhere: what a picture looks like may come from its time alone. So
+write down what the renderer would be given (camera, focus, every matrix, lamp, mesh and shader value) for the
+same moments in order, then the last one first, then shuffled, and say what was not the same.
+    same_in_any_order(frame, seconds) -> {what: [(how far off, second)]}, empty when all is well
+Two processes: json.dump(prints(frame, seconds)) in each of them, and compare the files."""
+
+import random, zlib
+import bpy
+import numpy as np
+
+
+def state():
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    S, sc = {}, bpy.context.scene
+    c = sc.camera
+    S['camera'] = np.array(c.evaluated_get(dg).matrix_world).ravel()
+    S['camera lens, focus, stop'] = np.array(
+        (c.data.lens, c.data.dof.focus_distance, c.data.dof.aperture_fstop, c.data.shift_x, c.data.shift_y)
+    )
+    for o in sc.objects:
+        n = o.type.lower() + ' ' + o.name
+        S[n + ' hidden'] = np.array((float(o.hide_render),))
+        if o.hide_render:
+            continue
+        S[n + ' place'] = np.array(o.evaluated_get(dg).matrix_world).ravel()
+        if o.type == 'LIGHT':
+            S[n + ' light'] = np.array((o.data.energy, *o.data.color, getattr(o.data, 'shadow_soft_size', 0)))
+        elif o.type == 'MESH' and len(o.data.vertices):
+            q = np.empty(len(o.data.vertices) * 3, np.float32)
+            o.data.vertices.foreach_get('co', q)
+            S[n + ' shape'] = np.array(
+                (q.mean(), q.std(), np.abs(q).max(), float(q.dot(np.sin(np.arange(len(q)) * 0.7))) / len(q) ** 0.5)
+            )  # (four numbers that change if any point does)
+    for n, tree in (
+        [('material ' + m.name, m.node_tree) for m in bpy.data.materials if m.node_tree]
+        + ([('world', sc.world.node_tree)] if sc.world and sc.world.node_tree else [])
+        + [('group ' + g.name, g) for g in bpy.data.node_groups]
+    ):
+        v = []
+        for d in tree.nodes:
+            for s in d.inputs:
+                if not s.is_linked and s.type in ('VALUE', 'RGBA', 'VECTOR'):
+                    v.extend(s.default_value if hasattr(s.default_value, '__len__') else (s.default_value,))
+        S[n] = np.array(v, float)
+    return S
+
+
+def prints(frame, seconds):
+    """One short number for everything at every moment, to be compared with another process."""
+    out = {}
+    for t in seconds:
+        frame(t)
+        out['%.4f' % t] = {
+            k: zlib.crc32((np.round(np.nan_to_num(v), 3) + 0.0).astype(np.float32).tobytes())
+            for k, v in state().items()
+        }
+    return out
+
+
+def same_in_any_order(frame, seconds, least=2e-5):
+    seconds, mixed = list(seconds), list(seconds)
+    random.Random(3).shuffle(mixed)
+    run = lambda order: {t: (frame(t), state())[1] for t in order}
+    first, worst = run(seconds), {}
+    for order in (seconds[-1:] + seconds[:-1], mixed):
+        for t, b in run(order).items():
+            a = first[t]
+            for k in set(a) | set(b):
+                x, y = a.get(k), b.get(k)
+                d = (
+                    9.0
+                    if x is None or y is None or x.shape != y.shape
+                    else float(np.abs(x - y).max()) if len(x) else 0.0
+                )
+                if d > least:
+                    worst.setdefault(k, []).append((round(d, 5), t))
+    return {k: sorted(v, reverse=True) for k, v in sorted(worst.items(), key=lambda q: -max(q[1])[0])}
+```
+
+### A train whose cars are the words
+
+Every verse is a train, and every carriage carries a few of its words. The train has to stand so that the word being sung is where
+she stands; she has to walk at the pace of the line; and her boots have to come down on the beat, on a roof that is moving.
+
+It is solved backwards. Put one knot on the train for every syllable: *at this second, this place is under her*. For every two beats
+of rest hang an empty carriage in between. Join the knots, round the corners off with a bell curve (sigma .46 seconds), and that is
+how the train slides. The carriages are .44 to 2 units long, as their letters need. The speed is a consequence of how fast she sings,
+.4 to 2.8 units a second in the verses and 1.3 in th
+
+[… 182911 more characters. Continue with offset=20000, or read one program with section="<words from its heading>".]

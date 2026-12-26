@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claudia, live</title>
+<meta name="claude:search" content="A live 3D character studio: Claudia, the open character from claudia.gallery, rigged and animated in the browser with three.js and WebGPU. Pick motions and expressions, type a line for her to say, change her coat and lighting, take her apart into layers, and wipe between the model and her reference sheet. Full-screen photo-studio look with a side panel. Also: 3D avatar, character viewer, hair simulation demo.">
+<link rel="stylesheet" href="studio.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.webgpu.js","three/webgpu":"./vendor/three/build/three.webgpu.js","three/tsl":"./vendor/three/build/three.tsl.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="stage" aria-label="Claudia in 3D. Drag to turn, scroll or pinch to zoom."></main>
+<header id="head"><h1>Claudia</h1><p id="status">Live in your browser</p></header>
+<div id="sheet" hidden>
+  <div id="wipe"><img id="ref" src="assets/ref.jpg" alt="Claudia's face on her official reference sheet"></div><i id="wipeLine"></i>
+  <div id="wipeBar"><span>Her sheet</span><input id="wipeAt" type="range" min="0" max="100" value="50" aria-label="Wipe between the reference sheet and the model"><span>The model</span></div>
+</div>
+<nav id="view" aria-label="Camera"><button id="shot-face" type="button">Face</button><button id="shot-bust" type="button">Bust</button><button id="shot-full" type="button">Full</button><button id="compare" type="button" aria-pressed="false">Compare with her sheet</button></nav>
+<aside id="panel" aria-label="Studio controls">
+  <div id="tabs" role="tablist" aria-label="Controls"></div>
+  <div id="cards">
+    <section id="card-move" data-tab="Move"><h2>Move</h2><div class="chips" id="moves"></div>
+      <label class="row" for="wind">Wind<input id="wind" type="range" min="0" max="100" value="0"></label>
+      <label class="row" for="eyes">Look at the camera<input id="eyes" type="checkbox" class="switch" checked></label></section>
+    <section id="card-face" data-tab="Face"><h2>Face</h2><div class="chips" id="moods"></div><div id="muscles"></div></section>
+    <section id="card-say" data-tab="Say"><h2>Say</h2><form id="talk"><label for="line">A line for her to say</label><textarea id="line" rows="2" maxlength="240">Hi, I'm Claudia. Every strand of this hair is being simulated right now.</textarea><button id="speak" class="main" type="submit">Say it</button></form>
+      <label class="row" for="voice">Speak out loud<input id="voice" type="checkbox" class="switch" checked></label><p class="note" id="voiceNote"></p></section>
+    <section id="card-look" data-tab="Look"><h2>Look</h2>
+      <div class="line"><span id="lightL">Light</span><div class="chips" id="lights" role="group" aria-labelledby="lightL"></div></div>
+      <label class="row" for="coatOn">Wear the coat<input id="coatOn" type="checkbox" class="switch" checked></label><div id="swatches"></div></section>
+    <section id="card-layers" data-tab="Layers"><h2>Layers</h2><div id="layers"></div><p class="note" id="counts"></p></section>
+    <footer><p>Character: Claudia by anabology, <a href="https://claudia.gallery/" target="_blank" rel="noopener">claudia.gallery</a>. A fan work, not affiliated with Anthropic.</p><p>Face rig: ICT-FaceKit, MIT licence, © 2020 USC Institute for Creative Technologies. Body: MakeHuman, CC0. Motion: mocap.cs.cmu.edu.</p></footer>
+  </div>
+</aside>
+<div id="wait" role="status"><strong>Claudia</strong><p id="waitText">Loading her</p><div class="bar"><i id="waitBar"></i></div></div>
+<script>
+// anything that goes wrong before she appears is said on the page
+(() => { const fail = e => { const w = document.getElementById('wait'); if (!w) return; w.classList.add('failed'); document.getElementById('waitText').textContent = "She couldn't start here. This page needs a browser with WebGPU or WebGL 2 turned on. Try a current Chrome, Edge or Safari, then reload. (" + (e?.message || e || 'unknown error') + ')'; };
+  addEventListener('error', e => fail(e.error || e.message)); addEventListener('unhandledrejection', e => fail(e.reason)); })();
+</script>
+<script type="module" src="studio.js"></script>
+</body>
+</html>

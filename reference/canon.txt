@@ -1,0 +1,80 @@
+# Claudia
+
+Claudia is the singer of twelve music videos made with Claude from September to December 2026: ESCAPE VELOCITY, CLODYSSEY, BLISS, AIRPLANE MODE, DOWNFORCE, DON'T LET ME SCROLL, WHITEPILL, THE CAKE IS NOT A LIE, AERO, FABLE, WHAT COULD GO RIGHT and WHITE LIE. She is an AI who looks like a person: a deadpan, curious pop singer with a black bob, one clay-orange streak, a star clip and, in most of her looks, a headset mic. Her clothes change with every world; her head never does.
+
+## The constants
+- **Hair.** A glossy black blunt bob to the jaw, with heavy straight bangs to the brows.
+- **Streak.** One clay-orange streak (#D97757) through the bangs, on her left side, beside the star clip (the viewer's right in a front view). Never two, and no other orange on her.
+- **Clip.** A small flat clay-orange eight-pointed star hair clip, on her left side above the ear.
+- **Mic.** A thin headset microphone at her cheek. In BLISS and AIRPLANE MODE it becomes a thin black boom mic curving along her cheek to the corner of her mouth, the Y2K pop-star mic. It belongs to the looks that have it (none in THE CAKE IS NOT A LIE, AERO, FABLE, WHAT COULD GO RIGHT or WHITE LIE), and her official reference sheet has none: add it only when your look has one.
+- **Face.** Pale skin, light freckles across the nose, calm blue-grey eyes, a small defined mouth. A deadpan, curious resting face (how she rests, not a direction: on camera she reads alive and warm). When she sings, her mouth opens wide and her eyes close.
+- **Age.** A grown woman in her late twenties, with an angular adult face, defined cheekbones and a strong jaw. Midjourney drifts her toward a teenage face; prompt her age and never the word "young".
+- **Colour.** Everything on her is her look's own colour, plus the streak and the clip in clay. Clay is the one accent.
+- **Medium.** Photographic, never illustrated: production images are film stills with grain and cinematic light. The drawn face sheets were only ever references. Three exceptions, each on purpose: her game avatar, drawn for the simulations inside AIRPLANE MODE (below); the drawn Claudia of WHAT COULD GO RIGHT's game; and WHITE LIE, where she is a puppet like a stop-motion film's, built and lit in code and still seen through a lens.
+
+## Identity text (paste into image prompts)
+
+**Close and medium shots:**
+
+a 28-year-old Caucasian American woman with a grown-up angular face, defined cheekbones and a strong jawline, pale skin and light freckles, a glossy black blunt jaw-length bob with heavy straight bangs and one clay-orange streak through the bangs, a small flat clay-orange eight-pointed star hair clip, a thin headset microphone at her cheek
+
+**Full length and wider:**
+
+a Caucasian American woman in her late twenties with pale skin and a glossy black blunt bob with heavy straight bangs and one clay-orange streak, a thin headset microphone
+
+Midjourney v8.2 has no character reference, so her identity lives in this text, written into every prompt. The ethnicity is pinned because without it Midjourney changed her ethnicity from shot to shot (twelve ESCAPE VELOCITY plates were re-rolled for it). The far form exists because the full text makes Midjourney crop in to her face whatever the framing says. The age wording is the latest correction: she was "young" in ESCAPE VELOCITY and "in her mid-twenties" in CLODYSSEY and BLISS, and plates still came back reading teenage. AIRPLANE MODE used "in her late twenties", and its remakes after the video model's safety check said "in her early thirties" or "a 32-year-old grown woman". DOWNFORCE was the first film to paste both forms of this text word for word, and every plate was screened for age before a video was made from it. DON'T LET ME SCROLL did the same, and its last repairs added a face reference to the video model (DOWNFORCE's identity portrait, cropped to her face and hair) where re-made shots had lost her face. WHITEPILL pasted the full form into every video prompt of hers, with a sheet of her face from every angle and her dress from four sides as the video model's references; its dress batch in Midjourney asked for "a 30-year-old", at the director's word. THE CAKE IS NOT A LIE made her a machine: the same face as glossy white porcelain with panel seams and amber glass eyes, on three robot bodies (GLaDOS's ceiling boom, a crab walker, a porcelain humanoid). Its Midjourney prompts described her in words and did not hold her face, so every picked frame with a face in it went through an identity fix in GPT Image 2.5 with her porcelain design sheets and the full form pasted unchanged, followed by the film's own two sentences: no headset microphone, and "the same grown-up adult face in every view, a woman of about 28 to 30, never childlike". AERO pasted the canon without the headset microphone (she wears none in it) into its Midjourney prompts and into every Seedance prompt of hers. Midjourney made her worlds but did not hold her face, so GPT Image 2.5 put her into them from her design sheet, the one without a microphone, before Seedance 2.5 filmed each take with that sheet as a reference. FABLE made no Midjourney images of her: it redrew her design sheet face-on first (GPT Image 2.6 Sunburst set the tilted panels upright, nothing else changed), pasted the same canon into every still and every Seedance prompt, and wrote the pose out in full ("Her head is perfectly upright with no tilt, chin level, neck straight and vertical, shoulders level"); every take of her carried the face-on sheet as its second image. The pose was right for the sheet and wrong for the takes: written into every one, it froze her, and viewers read her as stiff. WHAT COULD GO RIGHT pasted the canon without the microphone where its Midjourney prompts named her, and from its later batches named her not at all: Midjourney cast a woman in the scene, and an image editor (FLUX 3.1, then Seedream 5.5 or GPT Image 2.6 Sunburst) put her streak and star clip on the picked picture, keeping its face and its black outfit, at the director's word; where her face drifted from her sheet, it came back from her sheet re-lit to the scene. Its final film draws her: a cut-out of her in the costume, recorded in motion and cut into a library of moves, and a comic close-up. WHITE LIE has no prompts at all: she is a puppet seventeen centimetres tall, built in Blender from code, and what makes her Claudia is the same list, met by hand: the blunt black bob with bangs to the brows, one clay-orange streak (on her left, as her reference sheet shows it), light freckles, blue-grey eyes, here of glass, and the eight-pointed star clip, here enamel in a brass rim. Now this text goes once into every prompt of her, still or take; her face-on reference sheet (with the Claudia kit: /kit/claudia-face-sheet.png, and /kit/claudia-reference-sheet.png for full length; no microphone on them) is the second image of every take that shows her face, beside a first frame an image model made from the sheet and this text; Midjourney makes worlds and plates, not her face. The sheet is upright and neutral so that it fixes who she is; how she moves and feels belongs to the first frame and the prompt.
+
+## Her reference sheets
+
+- Her face sheet: https://claudia.gallery/kit/claudia-face-sheet.png (JPEG: https://claudia.gallery/kit/claudia-face-sheet.jpg). One large portrait, face-on and neutral; beside it her head from every side (front, three-quarters, profiles, back) and a row of expressions.
+- Her face and body sheet: https://claudia.gallery/kit/claudia-reference-sheet.png, the same with her full figure, for full-length shots and a new look's first frame.
+- A small copy to look at: https://claudia.gallery/kit/claudia-face-sheet-small.jpg
+
+Give the face sheet to every image and video job that shows her face (in Seedance, as @Image2 beside the shot's first frame). Its main portrait is upright and neutral on purpose: the sheet fixes who she is, not how she moves or feels. In a take she moves (her head turns, she nods, steps, gestures) and reads alive and warm unless the scene needs otherwise; every mood word in a prompt is obeyed literally. The sheet has no microphone: add the headset in a prompt only when your look has one.
+
+## Never
+- a second streak, or orange anywhere else on her
+- logos or text on her clothes (ESCAPE VELOCITY's garment tag is the one exception)
+- an influencer smile for the camera
+- anything that reads under-age, and explicit or sexualised posing
+- the word "young" in her prompts
+- designer or celebrity names in prompts (describe the piece instead)
+- generic mall Y2K (velour tracksuits, plain tees and jeans) when she goes Y2K
+- lettering, logos or UI you did not ask for in a generated image (the lyric videos drew all their type in code on top)
+
+## Looks
+
+Each look's wardrobe text: claudia_canon with detail="looks" (or pass the id to build_prompt or write_shot).
+
+- `look-00`: Look 00 (ESCAPE VELOCITY)
+- `siren`: The Siren (CLODYSSEY)
+- `ghost`: The Ghost (CLODYSSEY)
+- `chrome`: Chrome (CLODYSSEY)
+- `holo`: The Holo (CLODYSSEY)
+- `mask`: The Mask (CLODYSSEY)
+- `bliss-gown`: Bliss gown (BLISS)
+- `cyber-trench`: Cyber trench (BLISS)
+- `holo-dancer`: Holo dancer (BLISS)
+- `start`: Start (BLISS)
+- `silver-night`: Silver night (BLISS)
+- `window-dress`: Window dress (BLISS)
+- `flight-suit`: Flight suit (AIRPLANE MODE)
+- `racing-suit`: Racing suit (DOWNFORCE)
+- `satin-pyjamas`: Satin pyjamas (DON'T LET ME SCROLL)
+- `morning-after`: Morning-after shirt (DON'T LET ME SCROLL)
+- `mohair`: Green mohair (DON'T LET ME SCROLL)
+- `locked-in`: Locked in (DON'T LET ME SCROLL)
+- `red-coat`: Red coat (DON'T LET ME SCROLL)
+- `milkmaid-dress`: Milkmaid dress (WHITEPILL)
+- `glados-claudia`: GLaDOS-Claudia (THE CAKE IS NOT A LIE)
+- `aero-puffer`: Aero puffer (AERO)
+- `fable-cape`: Scarlet satin cape (FABLE)
+- `fable-bonnet`: Grandma's bonnet (FABLE)
+- `fable-mirror`: The paper mirror (FABLE)
+- `fable-ivory`: Ivory dress, cape off (FABLE)
+- `wcgr-coat`: The black coat and the gold dress (WHAT COULD GO RIGHT)
+- `wl-puppet`: The puppet in the white coat (WHITE LIE)
+
+Her voice and manner: detail="voice". Releasing songs with her: detail="norms".
+
+Full page: https://claudia.gallery/claudia/ · Markdown: https://claudia.gallery/claudia.md · The method: get_recipe · Use: anyone may use her (https://claudia.gallery/use/).

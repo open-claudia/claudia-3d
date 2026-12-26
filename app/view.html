@@ -1,0 +1,16 @@
+<body style="margin:0"><script type="importmap">{"imports":{"three":"./vendor/three/build/three.webgpu.js","three/webgpu":"./vendor/three/build/three.webgpu.js","three/tsl":"./vendor/three/build/three.tsl.js"}}</script>
+<script type="module">
+import * as T from 'three/webgpu';
+import {shot} from './shot.js';
+const r=new T.WebGPURenderer({antialias:true});await r.init();document.body.append(r.domElement);
+const m=await(await fetch('assets/claudia.json')).json(),b=await(await fetch('assets/claudia.bin')).arrayBuffer();
+const K={float32:Float32Array,uint32:Uint32Array,uint16:Uint16Array,int16:Int16Array,uint8:Uint8Array};const A=n=>{const[o,l,t]=m.arrays[n];return new K[t](b,o,l)};
+const s=new T.Scene();s.background=new T.Color(0x554d5a);s.add(new T.HemisphereLight(0xffffff,0x443344,1.2));const L=new T.DirectionalLight(0xffffff,2.6);L.position.set(-1,1.6,2);s.add(L);
+const col={skirt:0xff00ff,h_skin:0xd8b09c,body:0xd8a090,h_eyeL:0xffffff,h_eyeR:0xffffff,h_gums:0xaa4444,h_teeth:0xffffff,h_lash:0x221111,top:0xeeeeee,pants:0x333338,shoes:0xddddd0,coat:0x8899aa};
+window.M={};
+for(const k in m.arrays)if(k.endsWith('.p')){const n=k.slice(0,-2);if(/tear|occ|skirt|hair/.test(n))continue;const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(A(k),3));g.setIndex(new T.BufferAttribute(A(n+'.i'),1));g.computeVertexNormals();
+const o=new T.Mesh(g,new T.MeshStandardMaterial({color:col[n]||0x999999,roughness:.55,side:2}));s.add(o);M[n]=o;if(/eye[LR]$/.test(n)){const p=A(k),e=m.eyes.c[n.endsWith('L')?0:1],q=new Float32Array(p.length);for(let i=0;i<p.length;i+=3){const d=Math.hypot(p[i]-e[0],p[i+1]-e[1]),f=p[i+2]>e[2];const c=!f||d>.0068?[.9,.88,.86]:d<.0026?[0,0,0]:[.12,.2,.3];q.set(c,i)}g.setAttribute('color',new T.BufferAttribute(q,3));o.material.vertexColors=true}}
+const c=new T.PerspectiveCamera(20,1,.05,30);
+window.cam=(x,y,z,tx,ty,tz,f=20)=>{c.fov=f;c.position.set(x,y,z);c.lookAt(tx,ty,tz)};
+window.SHOT=async()=>{r.setSize(innerWidth,innerHeight);c.aspect=innerWidth/innerHeight;c.updateProjectionMatrix();return shot(T,r,()=>r.render(s,c),innerWidth,innerHeight)};window.READY=1;
+</script>

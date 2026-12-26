@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Claudia kit · claudia.gallery</title>
+<meta name="description" content="The Claudia kit: runnable code for each step of a film (lyric, song map, shots, takes, sync, cut, review) and her reference sheets.">
+<link rel="canonical" href="https://claudia.gallery/kit/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="claudia.gallery">
+<meta property="og:title" content="The Claudia kit · claudia.gallery">
+<meta property="og:description" content="The Claudia kit: runnable code for each step of a film (lyric, song map, shots, takes, sync, cut, review) and her reference sheets.">
+<meta property="og:url" content="https://claudia.gallery/kit/">
+<meta property="og:image" content="https://claudia.gallery/og/agents.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://claudia.gallery/og/agents.jpg">
+<meta name="theme-color" content="#0a0b0d">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="alternate" type="text/markdown" href="/kit.md" title="Markdown"><link rel="preload" href="/static/fonts/heros-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/dinishcn-900.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/plexmono-500.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/css/site.css?v=98da386dd8">
+</head>
+<body class="">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-h">
+  <a class="brand" href="/" aria-label="claudia.gallery, home"><span class="streak"></span>Claudia<small>.gallery</small></a>
+  <button class="menu-b" aria-expanded="false" aria-controls="nav">Menu</button>
+  <nav class="nav" id="nav" aria-label="Site">
+<a href="/claudia/">Claudia</a><a href="/escape-velocity/">Escape Velocity</a><a href="/clodyssey/">Clodyssey</a><a href="/bliss/">Bliss</a><a href="/airplane-mode/">Airplane Mode</a><a href="/downforce/">Downforce</a><a href="/dont-let-me-scroll/">Don’t Let Me Scroll</a><a href="/whitepill/">Whitepill</a><a href="/the-cake-is-not-a-lie/">The Cake Is Not a Lie</a><a href="/aero/">Aero</a><a href="/fable/">Fable</a><a href="/what-could-go-right/">What Could Go Right</a><a href="/white-lie/">White Lie</a><a href="/wiki/">Wiki</a><a href="/agents/">Agents</a><a href="/shop/">Shop</a>  </nav>
+</header>
+<main id="main" >
+<header class="doc-h">
+  <div class="crumbs lab"><a href="/">claudia.gallery</a> / <a href="/agents/">agents</a> / kit</div>
+<h1>The Claudia kit</h1>
+<p class="dek">Runnable code for each step of a Claudia film as the recent films make them, and her reference sheets. Python; it prints every prompt and its cost, and spends nothing until you say so.</p><p class="lab" style="margin-top:20px"><a href="/kit/claudia-kit.zip">Download (zip)</a> &nbsp;·&nbsp; <a href="/kit.md">Markdown</a> &nbsp;·&nbsp; <a href="/agents/">MCP: get_kit</a></p></header>
+<div class="doc-body">
+  <nav class="toc" aria-label="On this page"><span class="lab">On this page</span><a class="h2" href="#her-reference-sheets">Her reference sheets</a><a class="h2" href="#the-method-in-order">The method, in order</a><a class="h2" href="#install">Install</a><a class="h2" href="#a-20-minute-walkthrough">A 20-minute walkthrough</a><a class="h2" href="#with-your-own-song">With your own song</a><a class="h2" href="#with-a-cheaper-video-model-first-frame-only">With a cheaper video model (first frame only)</a><a class="h2" href="#what-the-prompts-do-and-why">What the prompts do, and why</a><a class="h2" href="#the-files">The files</a><a class="h2" href="#known-limits">Known limits</a><a class="h2" href="#licence-and-thanks">Licence and thanks</a><a class="h2" href="#every-file">Every file</a></nav>
+  <article class="prose"><p><strong><a href="/kit/claudia-kit.zip">Download the kit</a></strong> (zip, 84 KB, 16 files) · <a href="/kit/README.md">README</a> · on the <a href="/agents/">MCP server</a>: <code>get_kit</code>, and the method behind it: <code>get_recipe</code> (<a href="/wiki/recipe/">the recipe</a>).</p>
+<h2 id="her-reference-sheets">Her reference sheets</h2>
+<figure><a href="/kit/claudia-face-sheet.png"><img src="/kit/claudia-face-sheet-small.jpg" alt="Her face sheet: Claudia, one large portrait, face-on and neutral, with her head from every side and a row of expressions beside it; no microphone. give it to every image and video job that shows her face (in seedance, as @image2)." loading="lazy"></a><figcaption>Her face sheet. One large portrait, face-on and neutral, with her head from every side and a row of expressions beside it; no microphone. Give it to every image and video job that shows her face (in Seedance, as @Image2).</figcaption></figure>
+<ul>
+<li>Her face sheet: <a href="/kit/claudia-face-sheet.png">PNG</a> (2880×1400, 4.4 MB) · <a href="/kit/claudia-face-sheet.jpg">JPEG</a> (685 KB)</li>
+</ul>
+<figure><a href="/kit/claudia-reference-sheet.png"><img src="/kit/claudia-reference-sheet.jpg" alt="Her face and body sheet: Claudia, the face sheet with her full figure, in a plain white tank top and black shorts" loading="lazy"></a><figcaption>Her face and body sheet. The face sheet with her full figure, in a plain white tank top and black shorts: for full-length shots and a new look&#x27;s first frame.</figcaption></figure>
+<ul>
+<li>Her face and body sheet: <a href="/kit/claudia-reference-sheet.png">PNG</a> (2880×2360, 8.5 MB) · <a href="/kit/claudia-reference-sheet.jpg">JPEG</a> (1.1 MB)</li>
+</ul>
+<p>The sheets fix who she is, not how she moves or feels: in a take she moves and reads warm unless the shot needs otherwise. They show her without the headset microphone; add it in a prompt only when your look has one.</p>
+<p>A small toolkit for making a lip-synced music video of Claudia the way the films on claudia.gallery were made. It covers
+the parts where the method decides the result: scoring the lyric, timing every sung line from the song's own vocal
+stem, making the stills, writing the shot book and its prompts for Seedance 2.5, submitting the takes with a spending
+cap, placing each take on the song word by word, and cutting the film with review sheets for a fresh pair of eyes. It
+also runs a cheaper video model that takes a first frame only, Grok Imagine Video 1.5, with what that costs in lip sync
+(<a href="#with-a-cheaper-video-model-first-frame-only">below</a>).</p>
+<p>It is written for a coding agent (or a person) with a Suno song, its stems and a set of first frames. The method it
+runs is <a href="https://claudia.gallery/wiki/recipe/" rel="noopener" target="_blank">the recipe</a> (one page; read it first, it has the checkpoints where a person
+decides). Her reference sheets: <a href="https://claudia.gallery/kit/claudia-face-sheet.png" rel="noopener" target="_blank">claudia-face-sheet.png</a> (her face, for
+every take that shows it) and <a href="https://claudia.gallery/kit/claudia-reference-sheet.png" rel="noopener" target="_blank">claudia-reference-sheet.png</a> (face and
+body, for full-length shots). Every stage is a
+command that reads and writes plain JSON, so you can stop anywhere, look, change a file and go on. The films are
+directed by anabology; the kit is released under the MIT licence.</p>
+<h2 id="the-method-in-order">The method, in order</h2>
+<ol>
+<li><strong>Concept.</strong> What the video is, in one sentence, and the world it happens in.</li>
+<li><strong>The lyric, scored.</strong> <code>lyric score</code> puts every syllable on a 4/4 grid (spoken, sung or chanted) and reports two
+numbers per section: SCANSION (how well the lines sit on the beat) and ASSONANCE (how the line ends ring together).
+<code>lyric rewrite-loop</code> ranks rewrites from any LLM you use, round after round.</li>
+<li><strong>Suno takes, picked by ear.</strong> Make several takes and listen. The director picks the take by ear, before anything
+is spent on pictures; no measure in this kit replaces listening.</li>
+<li><strong>Stems.</strong> From Suno, export the lead vocal and everything else (they line up with the song's WAV to the sample).
+Without them, <code>songmap separate</code> runs demucs. A group answering the lead lives in the backing: separate its vocals
+too, and name that file as the group stem.</li>
+<li><strong>The line table.</strong> <code>songmap all</code> finds when every lyric line really starts and ends, from the lead stem's level. A
+transcription (faster-whisper or any other) only says which words are where: after a pause it puts the next word
+early, by up to 2 s, and a window cut on that time loses the first word. Read the table, check where lines touch with
+<code>songmap prof</code>, fix by hand what needs it.</li>
+<li><strong>References right.</strong> Her face sheet: one large portrait, face-on and neutral, with her head from every side and a
+row of expressions (upright belongs on the sheet, not in the performance);
+one first frame per shot of the board, made by an image model from her sheet and her identity text (Midjourney is
+good for the worlds and plates; in the recent films it did not hold her face); never the same first frame for two takes unless one continues the
+other; a last frame made as an edit of the first (two frames made separately do not share a camera, and the model
+joins them with a dissolve). <code>frames make</code> makes the stills the book's <code>stills</code> block describes with GPT Image 2.6
+Sunburst on Replicate (about $0.13 a still at high quality), and <code>frames edit B --from A</code> makes B as an edit of A.</li>
+<li><strong>The shot book and lint.</strong> Shots name lines, never times, so a new take of the song re-times the whole book.
+<code>shotbook build</code> writes each shot's window, its gated vocal and its prompt; <code>shotbook lint</code> flags what has cost
+takes before; <code>shotbook board</code> puts the first frames, windows and lines on one sheet to look at before paying.</li>
+<li><strong>Takes.</strong> <code>run --dry-run</code> first. Then one take per job, with <code>--max-usd</code> as the cap. Nothing is ever resubmitted
+automatically. In the films every take that carried her face sheet ran on Higgsfield's API (<code>--provider higgsfield</code>),
+and the takes with no person in them on Replicate (<code>--provider replicate</code>). A first-frame model runs on OpenRouter
+(<code>--provider openrouter</code>) or Replicate (<code>--model xai/grok-imagine-video-1.5</code>).</li>
+<li><strong>Sync.</strong> <code>sync align</code> maps song time to clip time for every take, along a path, not by one offset; <code>sync check</code>
+says which phrases were re-sung, drifted or paused where the song does not; <code>sync lips</code> checks her lips shut on
+every b, m and p. A take from a model that never heard the song is placed by her lips, and <code>sync check</code> says how
+well they match.</li>
+<li><strong>The cut.</strong> <code>cut render</code> lays every take on the song along its map, then lays the song over the picture with one
+plain gain toward -14 LUFS that never takes its peak past -1 dBFS (no compressor, no limiter); <code>cut audit</code> lists
+holds, reused takes and hard bends; <code>cut flash</code> is the photosensitivity check.</li>
+<li><strong>Fresh-eyes review.</strong> <code>cut sheets</code> makes one sheet per shot, eight frames as shown in the film. Give them to
+someone (or a model) who has not read the prompts, and ask what reads wrong.</li>
+<li><strong>Fix only what was flagged.</strong> Re-take or re-map those shots; leave the rest alone.</li>
+</ol>
+<h2 id="install">Install</h2>
+<p>Python 3.10 or newer, numpy and the ffmpeg command-line tools (ffmpeg and ffprobe on your PATH).</p>
+<div class="codeblock"><button class="copy">Copy</button><pre><code>pip install -r requirements.txt                 # numpy
+python3 -m claudia_kit lyric fetch-dict          # CMUdict into ~/.cache/claudia-kit (or pass --dict FILE)</code></pre></div>
+<p>Optional, each imported only by the step that needs it, with a message if it is missing:</p>
+<table>
+<thead>
+<tr>
+<th>Package</th>
+<th>Used by</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>faster-whisper</code></td>
+<td><code>songmap words</code></td>
+<td>word labels for the line table (strongly recommended: without them the table is a rough guess)</td>
+</tr>
+<tr>
+<td><code>Pillow</code></td>
+<td><code>cut render</code>, <code>shotbook board</code></td>
+<td>frames for the film and the board</td>
+</tr>
+<tr>
+<td><code>mediapipe</code> (+ OpenCV, which it installs)</td>
+<td><code>sync mouth</code>, <code>sync lips</code>, sound-off takes</td>
+<td>her mouth's opening per frame</td>
+</tr>
+<tr>
+<td><code>demucs</code></td>
+<td><code>songmap separate</code></td>
+<td>stems when you have none, and the group's voices from the backing</td>
+</tr>
+<tr>
+<td><code>wordfreq</code></td>
+<td><code>lyric score</code></td>
+<td>flags rare words, which get misheard when sung</td>
+</tr>
+<tr>
+<td><code>PyYAML</code></td>
+<td>any stage</td>
+<td>a shot book written as <code>book.yaml</code> instead of JSON</td>
+</tr>
+</tbody>
+</table>
+<p>MediaPipe needs its face landmarker model: download <code>face_landmarker.task</code> from the Face Landmarker page of Google's
+MediaPipe documentation (Google AI Edge) and pass it as <code>--face-model</code>.</p>
+<p>Keys come from the environment only, and are never printed: <code>REPLICATE_API_TOKEN</code> (<code>frames</code>, and <code>run</code> on Replicate),
+<code>HIGGSFIELD_API_KEY</code> as <code>id:secret</code>, <code>OPENROUTER_API_KEY</code> (<code>run</code> on OpenRouter).</p>
+<p>Run every stage as <code>python3 -m claudia_kit &lt;stage&gt; ...</code> from this folder (or put it on PYTHONPATH; <code>python</code> where that is
+your Python 3). Each stage has <code>--help</code>.</p>
+<h2 id="a-20-minute-walkthrough">A 20-minute walkthrough</h2>
+<p>The demo makes a synthetic song from the example lyric (a buzzing &quot;voice&quot; placed on the beat by the kit's own scansion
+model, a drum loop and a three-voice group), flat colour cards as first frames, and later stand-in takes that sing their
+own windows 0.12 s late and 4% slow, the way real takes drift. Nothing is sent anywhere and nothing is paid.</p>
+<div class="codeblock"><button class="copy">Copy</button><pre><code>python3 examples/demo.py audio demo                      # demo/: lyric.txt, book.json, audio/, frames/, refs/
+python3 -m claudia_kit lyric score demo/lyric.txt        # per line: score, groove, syllables, Suno&#x27;s pace, problems
+python3 -m claudia_kit songmap all demo/book.json        # beats, hits, phrases and the line table
+python3 -m claudia_kit songmap prof demo/book.json 9 12  # the lead stem&#x27;s level, 50 ms a column
+python3 -m claudia_kit shotbook build demo/book.json     # windows, gated vocals, prompts, job files
+python3 -m claudia_kit shotbook show demo/book.json S1   # one prompt in full
+python3 -m claudia_kit shotbook lint demo/book.json
+python3 -m claudia_kit shotbook board demo/book.json demo/board.jpg
+python3 -m claudia_kit frames make demo/book.json --max-usd 1 --dry-run   # the stills block: what would be sent
+python3 -m claudia_kit run demo/book.json --provider higgsfield --max-usd 10 --dry-run
+python3 examples/demo.py takes demo                      # stand-in takes instead of paid ones
+python3 -m claudia_kit sync align demo/book.json
+python3 -m claudia_kit sync check demo/book.json
+python3 -m claudia_kit cut audit demo/book.json
+python3 -m claudia_kit cut render demo/book.json demo/film.mp4 --draft
+python3 -m claudia_kit cut sheets demo/book.json demo/film.mp4 demo/sheets
+python3 -m claudia_kit cut flash demo/film.mp4</code></pre></div>
+<p>What to look at:</p>
+<ul>
+<li><strong>The line table</strong> prints one row per line: <code>L06 lead 32.40- 35.36 ...</code>. The demo has no transcription, so the
+table comes from the level alone (<code>check by ear</code>). With your own song, run <code>songmap words</code> first.</li>
+<li><strong><code>shotbook build</code></strong> prints each window: <code>A1 sung w0 31.70 5 s show 32.10-35.40 voice 0.70-3.67 s, timeline 0.70-3.66 s</code>. The voice must start in silence 0.5 to 1.0 s into the window.</li>
+<li><strong>The stills' dry run</strong> leaves <code>S1</code> alone (<code>frames/S1.png exists: left as it is</code>: the demo's card is there) and shows
+the request for <code>Q1-end</code>, a last frame for Q1 made as an edit of its first: <code>&lt;upload frames/Q1.png&gt;</code> goes first, $0.13.</li>
+<li><strong>The dry run</strong> prints exactly what would be sent and its list price, and stops at the shot that would pass the cap:
+<code>S2: $6.47 would take the ledger from $6.47 past the cap of $10.00; nothing sent</code>.</li>
+<li><strong><code>sync check</code></strong> finds what the stand-in takes did: <code>cost 0.05 rate 1.04 offsets +0.14 +0.22 +0.27</code>: a clean copy
+(cost under 0.2), sung 4% slow, starting 0.14 s late and drifting later along the line. The cut follows that path.</li>
+<li><strong>The sheets</strong> (<code>demo/sheets/04-A1-032.10.jpg</code> ...) show eight frames of each shot as the film shows it.</li>
+</ul>
+<h2 id="with-your-own-song">With your own song</h2>
+<ol>
+<li>Make a folder with <code>audio/</code> (song, lead and rest stems, and the group stem if there is one), <code>lyric.txt</code> (every
+line as sung, repeats written out), <code>frames/</code>, <code>refs/sheet.png</code> and a <code>book.json</code> copied from the example.</li>
+<li><code>songmap words</code>, then <code>songmap all</code>. Read the table. Where two lines touch or a line looks wrong, look at
+<code>songmap prof A B</code> and add <code>&quot;line_fixes&quot;: {&quot;L14&quot;: [null, 65.56]}</code> to the book (null keeps the measured edge).</li>
+<li>Write the shots: which lines each sings, what she does in each, the first frame, the camera. One line per take for
+anything sung fast; two lines in 9-10 s for verses. Write a still for each first frame in <code>stills</code> and make them
+(<code>frames make --dry-run</code>, then with a cap; a low-quality draft first if you like). Build, lint and board until lint
+is clean and the board looks right.</li>
+<li>Run a dry run, then the takes with a cap. Sync, check, and look at every flagged phrase.</li>
+<li>Cut, audit, sheets, flash. Fix only what the review flagged: a new take (<code>picks</code>), a nudge, or hand knots.</li>
+</ol>
+<h2 id="with-a-cheaper-video-model-first-frame-only">With a cheaper video model (first frame only)</h2>
+<p>Grok Imagine Video 1.5 costs about a third of Seedance 2.5 on Higgsfield's API at 720p, and its Lite version less again.
+It takes a first frame and a prompt, and nothing else: no reference sheet, and no audio, so it cannot hear the song.
+Set the book's <code>&quot;video_model&quot;</code> to <code>&quot;grok-imagine-video-1.5&quot;</code> (or <code>&quot;grok-imagine-video-1.5-lite&quot;</code>; any name without
+&quot;seedance&quot; gets the same form) and the kit changes in four places:</p>
+<ul>
+<li><strong>Stills do all the identity work.</strong> The take knows her only from its first frame, so make each first frame from her
+sheet and her identity text (<code>frames make</code>), check it against the sheet, and give each take its own.</li>
+<li><strong>The prompts are short plain prose</strong> (<code>shotbook build</code>, <code>shotbook show</code>): the goal, one whole-second step a line,
+the words she sings in quotes so her mouth moves to them, a smile in her eyes while she sings, the camera in one
+line, her look as in the first frame, natural anatomy, one of her, no on-screen text. About 80-150 words: these
+models are not tuned for long structured prompts. The window still sets each take's length and where it sits on the
+song; no sound is sent. <code>shotbook lint</code> knows the form: no @Audio1 to check (none is sent), a length note over 150
+words, a last frame is an error (Grok takes none), and a pull-back is a warning.</li>
+<li><strong><code>run</code> sends the first frame alone,</strong> as a JPEG at the take's size: <code>--provider openrouter</code> (<code>--model x-ai/grok-imagine-video-1.5</code>, <code>x-ai/grok-imagine-video-1.5-lite</code>, or any video model OpenRouter lists; by default the
+book's video_model), with prices and limits read from OpenRouter's list at run time; or <code>--provider replicate --model xai/grok-imagine-video-1.5</code> (480p and 720p; Replicate publishes no price for it, so the kit assumes OpenRouter's and
+says so: give <code>--rate</code> when you know it).</li>
+<li><strong>Sync goes by her lips.</strong> A take comes back with a sound of its own invention (or none), so <code>sync align</code> never
+matches it against the song: it places each sung phrase on her mouth's own open runs and each b, m and p on the frame
+where her lips part (<code>--face-model</code>, as for takes without sound). <code>sync check</code> then prints, per phrase, the mouth run
+it went on and its rate, and, as cut, how often her mouth is open where she sings and shut where she does not.</li>
+</ul>
+<p>Lip sync placed by her lips is approximate. The model sings the quoted words at its own pace and its mouth shapes are
+its guess at them, so the words land near their syllables, not on them, and a close shot of her singing is where it
+shows. Frame the film so it does not depend on exact lips: medium and wider shots, her moving (walking, turning,
+dancing) and the camera moving, cutaways (her hands, the place, a <code>noface</code> or <code>silent</code> shot) over lines that matter
+less, and only a few short close singing shots, each from the take whose lips check best.</p>
+<p>What Grok Imagine did in an earlier film: it pushed in when asked to pull back (for a wordless shot, ask for a push-in
+and play the take backwards), it redrew a painted frame during a pull-back, and it garbled label text in big push-ins.
+A Lite take at 480p came back 736 x 400, a little wider than 16:9: the cut fills the frame and crops the edges (<code>cut audit</code> says so; a <code>crop</code> in the book decides instead).</p>
+<table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Where</th>
+<th>480p</th>
+<th>720p</th>
+<th>1080p</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Grok Imagine Video 1.5</td>
+<td>OpenRouter</td>
+<td>$0.08 a second</td>
+<td>$0.14</td>
+<td>$0.25</td>
+</tr>
+<tr>
+<td>Grok Imagine Video 1.5 Lite</td>
+<td>OpenRouter</td>
+<td>$0.02 a second</td>
+<td>$0.03</td>
+<td>$0.14</td>
+</tr>
+<tr>
+<td>Grok Imagine Video 1.5</td>
+<td>Replicate</td>
+<td>assumed as OpenRouter's</td>
+<td>as OpenRouter's</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Seedance 2.5, for comparison</td>
+<td>Higgsfield's API / Replicate</td>
+<td>$0.21 / $0.10</td>
+<td>$0.46 / $0.23</td>
+<td>$1.14 / none</td>
+</tr>
+</tbody>
+</table>
+<p>OpenRouter adds $0.01 for each input image. A still from GPT Image 2.6 Sunburst on Replicate costs $0.05 at low quality,
+$0.09 medium, $0.128 high, $0.25 xhigh and $0.50 max. List prices from November 2026 (Seedance's from October);
+providers change them.</p>
+<p>The demo runs the same way, free (nothing is sent anywhere but a request for OpenRouter's public price list, and
+without a connection the kit uses its own). Its stand-in takes carry a sound of their own and a stand-in mouth measure,
+since a colour card has no face to measure:</p>
+<div class="codeblock"><button class="copy">Copy</button><pre><code>python3 examples/demo.py audio demo-ff --video-model grok-imagine-video-1.5
+python3 -m claudia_kit songmap all demo-ff/book.json
+python3 -m claudia_kit frames make demo-ff/book.json --max-usd 1 --dry-run
+python3 -m claudia_kit shotbook build demo-ff/book.json
+python3 -m claudia_kit shotbook show demo-ff/book.json A1
+python3 -m claudia_kit shotbook lint demo-ff/book.json
+python3 -m claudia_kit run demo-ff/book.json --provider openrouter --max-usd 5 --dry-run
+python3 examples/demo.py takes demo-ff
+python3 -m claudia_kit sync align demo-ff/book.json
+python3 -m claudia_kit sync check demo-ff/book.json
+python3 -m claudia_kit cut render demo-ff/book.json demo-ff/film.mp4 --draft</code></pre></div>
+<p><code>shotbook show ... A1</code> prints the whole prompt:</p>
+<div class="codeblock"><button class="copy">Copy</button><pre><code>One answer in the call and answer: she answers the radio. Her manner is warm and open: she enjoys singing to us.
+0-1s: her lips closed; she listens to the radio, eyes bright.
+1-4s: she sings &quot;Only me, and you below&quot;; she leans toward the radio and points down through the floor at the sea below.
+4-5s: her lips closed; she sits back with a closed-lip smile.
+While she sings there is a smile in her eyes, never a grin.
+Camera: Locked close shot as in the first frame; no cuts.
+Claudia looks as in the first frame, wearing a heavy navy wool coat over a cream fisherman&#x27;s jumper, dark trousers and black boots; natural anatomy, five fingers on each hand. Only one Claudia appears. No on-screen text.</code></pre></div>
+<p>Lint warns about A2's crane up and back; the dry run sends each first frame as <code>&lt;JPEG data URL of frames/S1.png at 1280x720&gt;</code> at $0.14 a second and stops at A1, which would pass the cap; <code>sync check</code> says <code>placed by her lips (the model did not hear the song)</code> with each phrase's mouth run and rate (the stand-in's mouth is right by construction: a
+real take reads lower, and the b, m and p need word times from <code>songmap words</code>).</p>
+<h2 id="what-the-prompts-do-and-why">What the prompts do, and why</h2>
+<p>The prompts follow the structure the films used for Seedance 2.5 (Audio Policy, Generation Goal, Reference Asset
+Roles, Subject, World, Performance Timeline in whole seconds, Camera, Core Requirements), with what was learned since
+(the first-frame form <a href="#with-a-cheaper-video-model-first-frame-only">above</a> keeps the same lessons in fewer words):</p>
+<ul>
+<li><strong>The model takes every word literally.</strong> Define precisely only what matters: the words she sings, their seconds,
+the key action. Leave the rest to the reference images, which carry her identity.</li>
+<li><strong>No standing posture rules in a performance.</strong> Rules like &quot;head upright, no tilt, faces the camera with her whole
+body&quot; made her read frozen. Write movement into each second instead: a turn of the head, a nod, a step, a gesture.</li>
+<li><strong>One mood word, warm by default.</strong> Stacked mood and irony words (dry, deadpan, knowing, smirk...) are each obeyed,
+and together they read as unhappy or menacing. The book's <code>manner</code> sets her register; it defaults to warm.</li>
+<li><strong>A full stop is a pause.</strong> A full stop between words she sings straight through became a pause in the take, so the
+kit writes those with commas and keeps a full stop only where the stem has a real pause.</li>
+<li><strong>A take hears only its own words.</strong> The window opens about 0.7 s before her first word, in silence; the lead stem is
+gated to the shot's lines with 20 ms fades; every timed segment holds the words really sung in it.</li>
+<li><strong>Looks stay in front of her.</strong> A look past the lens or behind her turns her head too far; point at what is behind
+her with a hand. Don't pin her eyes to the lens take after take: it reads as a stare. Name every garment that can
+come into view.</li>
+<li><strong>A smile in her eyes while she sings.</strong> &quot;Smiling&quot; over sung words drew a toothy grin; her lips stay closed until her
+voice begins.</li>
+</ul>
+<h2 id="the-files">The files</h2>
+<p><strong><code>lyric.txt</code></strong>: Suno's lyrics field, every line as sung. <code>[Section - description]</code> headers (the words spoken, sung,
+chant or chorus in the description set the scoring mode); <code>(parentheses)</code> are the group's voices; <code>#</code> lines are
+comments. A <code>pron.json</code> beside it adds pronunciations: <code>{&quot;claudia&quot;: &quot;K L AO1 D IY0 AH0&quot;}</code>.</p>
+<p><strong><code>book.json</code>, the shot book</strong>, everything relative to its own folder:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>lyric</code>, <code>build</code>, <code>audio</code></td>
+<td>the lyric file, the output folder, and <code>song</code>, <code>lead</code>, <code>rest</code>, <code>group</code>, <code>words</code></td>
+</tr>
+<tr>
+<td><code>character</code>, <code>subject</code>, <code>sheet</code></td>
+<td>her name in the prompts, her identity text from the canon, word for word (drop the headset clause when the look has none), her face-on sheet</td>
+</tr>
+<tr>
+<td><code>looks</code>, <code>world</code>, <code>manner</code></td>
+<td>named outfits (every garment that can show), the world in one paragraph, her default register</td>
+</tr>
+<tr>
+<td><code>video_model</code></td>
+<td><code>seedance-2.5</code> (the default: her sheet and the vocal go with each take) or a first-frame model such as <code>grok-imagine-video-1.5</code> (a short plain prompt, the first frame alone)</td>
+</tr>
+<tr>
+<td><code>defaults</code></td>
+<td><code>lead_in</code> (0.7 s), <code>resolution</code>, <code>aspect_ratio</code>, <code>sound</code></td>
+</tr>
+<tr>
+<td><code>stills</code></td>
+<td><code>{&quot;S1&quot;: {&quot;prompt&quot;, &quot;images&quot;, &quot;aspect&quot;, &quot;quality&quot;, &quot;from&quot;}}</code>: what <code>frames</code> makes, into <code>frames/&lt;id&gt;.png</code></td>
+</tr>
+<tr>
+<td><code>lint</code></td>
+<td><code>names</code>: real names and brands to flag; <code>allow</code>: names that are fine</td>
+</tr>
+<tr>
+<td><code>line_fixes</code></td>
+<td><code>{&quot;L14&quot;: [t0, t1]}</code> by hand; null keeps the measured edge</td>
+</tr>
+<tr>
+<td><code>picks</code>, <code>nudge</code>, <code>knots</code>, <code>crop</code>, <code>sections</code></td>
+<td>the edit: the take per shot, seconds added to its clip time, a hand map, a crop in take pixels, render sections</td>
+</tr>
+</tbody>
+</table>
+<p>A shot: <code>id</code>, <code>kind</code> (<code>sung</code>, <code>silent</code> or <code>noface</code>), <code>first_frame</code>, optional <code>last_frame</code> and <code>last</code> (what it shows),
+<code>look</code>, <code>goal</code>, <code>place</code>, <code>camera</code>, and:</p>
+<ul>
+<li><code>sung</code>: <code>timeline</code>, a list of <code>[&quot;rest&quot;, &quot;what she does&quot;]</code> and <code>[&quot;L05&quot;, &quot;what she does while she sings L05&quot;]</code>;
+optional <code>sound</code> (false: a take without its own soundtrack, placed by her lips), <code>manner</code>, <code>lead_in</code>, <code>duration</code>,
+<code>show</code>, <code>punctuation: &quot;as written&quot;</code>.</li>
+<li><code>silent</code> (her on screen, no voice) and <code>noface</code> (no face: objects, sets, puppets): <code>duration</code>, <code>events</code> in contiguous
+whole-second steps (<code>&quot;0-2s: ...&quot;</code>), and <code>at</code> (a line to start near) or <code>w0</code> or <code>show</code>. <code>noface</code> also takes <code>first</code>
+(what the first frame shows) and <code>keep</code>.</li>
+<li>For the cut: <code>show</code> (the song span shown; by default from the last beat before her first word to where the next shot
+starts), <code>dissolve</code> (frames from the shot before), <code>blend</code> (mix neighbouring frames where the map slows the take).</li>
+</ul>
+<p>A still: <code>prompt</code> (<code>{subject}</code>, <code>{world}</code> and <code>{look:NAME}</code> stand for the book's own words), <code>images</code> (sent in that
+order: name them in the prompt as the first image, the second image ...), <code>aspect</code> (a ratio such as <code>16:9</code>, or a size
+such as <code>2048x1152</code>; by default the book's aspect ratio), <code>quality</code> (<code>low</code>, <code>medium</code>, <code>high</code> by default, <code>xhigh</code>, <code>max</code>)
+and <code>from</code> (a still's id or an image, sent first: the new still is an edit of it).</p>
+<p>Hand knots replace the measured map between their first and last song times. A first or last knot with a null clip
+time says where the measured map stops and starts again: <code>&quot;knots&quot;: {&quot;S7&quot;: [[160.6, null], [160.9, 6.03], [161.0, 6.36], [163.5, null]]}</code>. Use them to run a take's map through a pause the song does not have.</p>
+<p><strong><code>build/lines.json</code></strong>: one entry per line: <code>id</code> (L01, L02 ... in lyric order), <code>who</code> (lead or group), <code>section</code>,
+<code>words</code>, <code>t0</code>, <code>t1</code> (song seconds), <code>pauses</code> (silences inside the line), and with a transcription <code>w_t0</code>, <code>w_t1</code>, <code>got</code>
+of <code>n</code> words found, <code>words_t</code> (the words with their times), <code>dip</code> (the level at the boundary before it, dB) and
+<code>gap_to_prev</code>.</p>
+<p><strong><code>build/jobs/&lt;id&gt;.json</code></strong>: what <code>run</code> sends, provider-neutral: <code>model</code> (the book's video_model), <code>form</code> (<code>seedance</code> or
+<code>first_frame</code>), <code>prompt</code> (references written <code>@Image1</code>, <code>@Audio1</code>; <code>run</code> rewrites them as <code>[Image1]</code> for Replicate),
+<code>images</code> (first frame, sheet, last frame), <code>audio</code> (the gated window, when it is sent), <code>window</code> (the gated window),
+<code>mode</code> (reference or image), <code>duration</code>, <code>resolution</code>, <code>aspect_ratio</code>, <code>generate_audio</code>, <code>sync</code> (<code>sound</code>, or <code>lips</code> for
+a take without its soundtrack or from a model that never heard the song), <code>w0</code> (the window's start: clip time = song
+time - w0 before any map), <code>show</code>, <code>lines</code>, <code>segments</code> (the whole-second timeline) and <code>phrases</code> (her sung phrases in
+window time). <code>build/windows/&lt;id&gt;.wav</code> is the gated vocal, exactly <code>duration</code> seconds.</p>
+<p><strong><code>frames/&lt;id&gt;.png</code></strong> and <strong><code>frames/&lt;id&gt;.json</code></strong>: a still and what was sent for it (prompt, images, aspect, quality,
+<code>from</code>), the prediction's id, status and numbers, and its list price. A still made again with <code>--again</code> keeps the old
+one as <code>frames/&lt;id&gt;.&lt;n&gt;.png</code>.</p>
+<p><strong><code>takes/&lt;id&gt;/</code></strong>: <code>take-N.mp4</code> (N never reused), <code>requests.json</code> (each submit: provider, model, id, status, file, and
+<code>usd</code> where the provider reports what it cost), <code>take-N.sync.json</code> (<code>method</code>: sound, lips or none; <code>phrases</code> with <code>cost</code>
+and <code>knots</code>; <code>lips</code> with each phrase's mouth run and rate; <code>map</code>: [song s, clip s] pairs), <code>take-N.mouth.json</code> (<code>fps</code>,
+<code>open</code> per frame, <code>found</code>).</p>
+<p><strong><code>build/ledger.jsonl</code></strong>: one line per paid submit, takes and stills (<code>&quot;kind&quot;: &quot;still&quot;</code>) in one ledger under one cap:
+time, shot or still, provider, model, id, <code>usd_est</code> (list price), duration and resolution or quality, and <code>uncertain</code>
+when the connection failed mid-submit. <code>run --ledger</code> adds it up.</p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li>Placing a take by her lips can misread a phrase: a long hold or a stretch well below 1× (a dance at 0.57×). <code>cut audit</code> flags both; pin those takes to their window at 1× (<code>knots</code>) rather than let the cut slow her down.</li>
+<li>Without word labels the line table is a first guess: on one real song about one line in five landed within 0.1 s.
+With a transcription, every line the earlier tool had timed automatically landed within 0.06 s of it.</li>
+<li>The lips check takes word times from the transcription, so a b, m or p right after even a short pause can read
+late; judge by the median and by eye.</li>
+<li>A take whose map bends hard under a camera move can surge; <code>blend</code> hides the judder of repeated frames, not the
+surge. Keep bends small, or re-take.</li>
+<li>Prices are list prices recorded in October (Seedance) and November 2026 (stills, Grok Imagine); providers change
+them (<code>--rate</code> overrides a video price; OpenRouter's are read at run time). Replicate publishes no price for Grok
+Imagine: the kit assumes OpenRouter's.</li>
+<li>A take from a model that never heard the song is placed by her lips alone: approximate, best hidden by framing (see
+<a href="#with-a-cheaper-video-model-first-frame-only">above</a>).</li>
+<li>Seedance 2.5 on Replicate or Higgsfield, first-frame models on OpenRouter or Replicate, stills on Replicate: only
+through their HTTP APIs.</li>
+<li>The cut renders frame by frame through Pillow: render a long film in <code>sections</code> and <code>join</code> them.</li>
+</ul>
+<h2 id="licence-and-thanks">Licence and thanks</h2>
+<p>MIT (see <code>LICENSE</code>). CMUdict is © Carnegie Mellon University under a BSD-style licence and is downloaded separately by
+<code>lyric fetch-dict</code>, with its licence beside it. MediaPipe (Apache 2.0) and its face landmarker model are Google's and
+are installed separately, under their own terms. The method comes from making the Claudia films, directed by anabology.</p>
+<h2 id="every-file">Every file</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Size</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="/kit/LICENSE">LICENSE</a></td>
+<td>1 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/README.md">README.md</a></td>
+<td>25 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/__init__.py">claudia_kit/<strong>init</strong>.py</a></td>
+<td>1 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/__main__.py">claudia_kit/<strong>main</strong>.py</a></td>
+<td>0 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/common.py">claudia_kit/common.py</a></td>
+<td>6 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/cut.py">claudia_kit/cut.py</a></td>
+<td>15 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/frames.py">claudia_kit/frames.py</a></td>
+<td>13 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/lyric.py">claudia_kit/lyric.py</a></td>
+<td>33 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/run.py">claudia_kit/run.py</a></td>
+<td>28 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/shotbook.py">claudia_kit/shotbook.py</a></td>
+<td>31 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/songmap.py">claudia_kit/songmap.py</a></td>
+<td>23 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/claudia_kit/sync.py">claudia_kit/sync.py</a></td>
+<td>24 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/examples/book.json">examples/book.json</a></td>
+<td>6 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/examples/demo.py">examples/demo.py</a></td>
+<td>8 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/examples/lyric.txt">examples/lyric.txt</a></td>
+<td>1 KB</td>
+</tr>
+<tr>
+<td><a href="/kit/requirements.txt">requirements.txt</a></td>
+<td>0 KB</td>
+</tr>
+</tbody>
+</table>
+<p>Made by anabology with Claude for the Claudia films. Free to use; the character's own terms are on <a href="/use/">Use her</a>.</p>
+</article>
+</div>
+</main>
+<footer class="site-f">
+  <p class="safe">It's now safe to turn off your computer.</p>
+  <div class="f-cols">
+    <div>
+      <h4>claudia.gallery</h4>
+      <p>Claudia is an open character from twelve music videos directed by anabology and made with Claude, Midjourney, Seedance, Wan, Blender, Suno and ACE Music. Use her.</p>
+      <p>Fan work about Claude. Not affiliated with Anthropic.</p>
+    </div>
+    <div><h4>Films</h4><a href="/escape-velocity/">ESCAPE VELOCITY</a><a href="/clodyssey/">CLODYSSEY</a><a href="/bliss/">BLISS</a><a href="/airplane-mode/">AIRPLANE MODE</a><a href="/downforce/">DOWNFORCE</a><a href="/dont-let-me-scroll/">DON&#39;T LET ME SCROLL</a><a href="/whitepill/">WHITEPILL</a><a href="/the-cake-is-not-a-lie/">THE CAKE IS NOT A LIE</a><a href="/aero/">AERO</a><a href="/fable/">FABLE</a><a href="/what-could-go-right/">WHAT COULD GO RIGHT</a><a href="/white-lie/">WHITE LIE</a></div>
+    <div><h4>Wiki</h4><a href="/wiki/recipe/">The recipe</a><a href="/wiki/start/">Start here</a><a href="/claudia/">The character</a><a href="/kit/">The kit</a><a href="/wiki/consistency/">Consistency</a><a href="/wiki/song/">Song</a><a href="/wiki/storyboard/">Storyboard</a><a href="/wiki/seedance/">Seedance</a><a href="/wiki/toolkit/">What to build</a><a href="/wiki/">The whole wiki</a></div>
+    <div><h4>Agents</h4><a href="/agents/">MCP server</a><a href="/skill/claudia-skill.zip">The skill (zip)</a><a href="/llms.txt">llms.txt</a><a href="/api/index.json">JSON API</a><a href="/use/">Use and credits</a></div>
+  </div>
+</footer>
+<script src="/static/js/site.js?v=98da386dd8" defer></script>
+</body>
+</html>

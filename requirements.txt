@@ -1,0 +1,5 @@
+numpy>=2.1
+scipy>=1.14
+pillow>=11
+mediapipe
+opencv-contrib-python
