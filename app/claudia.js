@@ -39,6 +39,18 @@ const bump = Fn(([h, k]) => {
 
 // her head against her shoulders, measured from the photo
 export const HEAD = .93;
+
+// The head and torso overlap at the collar. Use the same rest-space
+// displacement on both meshes and blend out before the clavicles.
+function fitPhotoNeck(points) {
+  for (let i = 0; i < points.length; i += 3) {
+    const x = points[i], y = points[i + 1], z = points[i + 2];
+    const neck = smooth(1.435, 1.501, y) * smooth(1.565, 1.539, y);
+    const throat = smooth(-.022, .055, z) * smooth(.104, .071, z);
+    points[i + 2] -= .023 * neck * throat * smooth(.077, .032, Math.abs(x));
+  }
+}
+
 export class Claudia {
   constructor(renderer) {
     this.renderer = renderer;
@@ -93,6 +105,7 @@ export class Claudia {
 
   skinned(name, material, opts = {}) {
     const g = new THREE.BufferGeometry(), pos = this.arr(name + '.p').slice();
+    if (this.maps.face && name === 'body') fitPhotoNeck(pos);
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('rest', new THREE.BufferAttribute(pos.slice(), 3));
     g.setIndex(new THREE.BufferAttribute(this.arr(name + '.i'), 1));
@@ -143,7 +156,8 @@ export class Claudia {
     const under = smoothstep(-.15, -.75, normalLocal.y).mul(smoothstep(1.556, 1.535, rest.y)), neck = smoothstep(1.475, 1.53, rest.y).mul(smoothstep(.092, .066, rest.z)).mul(smoothstep(1.575, 1.55, rest.y));
     const base = smoothstep(1.535, 1.492, rest.y);   // the painted neck melts into the body's own colour
     M.skin.colorNode = vec4(mix(albedo, color(0xbd8a77), base).mul(mix(vec3(1), vec3(.62, .50, .46), max(under, neck.mul(.25)))), 1); M.skin.roughnessNode = dat.r; M.skin.emissiveNode = glow(albedo, dat.b.mul(base.oneMinus()));
-    M.skin.normalNode = bump(dat.g, float(.00034));
+    const collar = face ? smoothstep(1.524, 1.504, rest.y) : float(0);
+    M.skin.normalNode = bump(dat.g, collar.oneMinus().mul(.00034));
     M.skin.clearcoat = .22; M.skin.clearcoatRoughnessNode = dat.r.mul(.75);
     // how much open sky each point sees at rest, measured when the model was built
     const ao = attribute('ao', 'float'), shut = (m, k = .55) => { m.aoNode = ao; const c = m.colorNode; m.colorNode = vec4(c.rgb.mul(mix(float(1 - k), float(1), smoothstep(.0, .62, ao))), 1); };
@@ -153,6 +167,11 @@ export class Claudia {
     const bodyCol = mix(mix(color(0xbd8a77), color(0xb07c68), clamp(tone.mul(.5).add(.12), 0, .5).mul(smoothstep(1.50, 1.44, rest.y))), color(0xb07a58), fk.mul(smoothstep(1.50, 1.46, rest.y)));
     M.body = new THREE.MeshPhysicalNodeMaterial({ roughness: .5, specularIntensity: .62, ior: 1.42 });
     M.body.colorNode = bodyCol; M.body.emissiveNode = glow(bodyCol, float(0));
+    if (face) {
+      M.skin.colorNode = vec4(mix(M.skin.colorNode.rgb, bodyCol, collar), 1);
+      M.skin.roughnessNode = mix(dat.r, float(.5), collar);
+      M.skin.clearcoatNode = collar.oneMinus().mul(.22);
+    }
     const mouthDark = smoothstep(.035, .085, positionLocal.z);   // the throat falls into shadow
     M.mouth = new THREE.MeshPhysicalNodeMaterial({ color: 0x7c2f2c, roughness: .42, side: THREE.DoubleSide });
     M.mouth.colorNode = color(0x7c2f2c).mul(smoothstep(.10, .145, rest.z).mul(.9).add(.06));
@@ -258,23 +277,34 @@ export class Claudia {
       for (let i = 0; i < src.length; i++) for (let c = 0; c < 3; c++) base[src[i] * 3 + c] = p[i * 3 + c];
       return { src, geo: this.parts[k].geometry, name: k };
     });
-    if (this.maps.face) this.fitPhotoLowerFace(base);
+    if (this.maps.face) {
+      this.fitPhotoProfile(base);
+      fitPhotoNeck(base);
+    }
     this.base = base; this.cur = base.slice(); this.shapes = {};
     for (const [name, mx, len] of this.man.shapes) this.shapes[name] = { i: this.arr('x_' + name + '.i'), d: this.arr('x_' + name + '.d'), k: mx / 32767, len };
     // merged triangles for normals that ignore uv seams
     const s = this.arr('h_skin.src'), idx = this.arr('h_skin.i'); this.skinTri = Uint32Array.from(idx, i => s[i]);
     this.nrm = new Float32Array(n * 3); this.neck = this.arr('h_skin.neck'); this.neckN = this.arr('h_skin.nn');
+    // Recompute lighting from the fitted surface instead of the original neck.
+    if (this.maps.face) this.neck = new Float32Array(s.length);
     // vertices each lid moves: they must ride over the eyeball, not through it
     const lashSrc = new Set(this.arr('h_lash.src'));
     this.lids = ['L', 'R'].map((q, k) => { const b = this.shapes['eyeBlink_' + q], c = this.man.eyes.c[k]; return { c, v: Array.from(b.i).filter(i => base[i * 3 + 2] > c[2] - .002 && Math.hypot(base[i * 3] - c[0], base[i * 3 + 1] - c[1]) < .026).map(i => [i, lashSrc.has(i) ? .0006 : .0003]) }; });
     this.applied = null; this.morph({});
   }
 
-  fitPhotoLowerFace(base) {
+  fitPhotoProfile(base) {
     // The front silhouette is widest relative to the portrait at the jaw
     // angles. Taper the correction into the chin, cheeks and neck.
     for (let i = 0; i < base.length; i += 3) {
       const x = base[i], y = base[i + 1], z = base[i + 2];
+      // Side portrait: soften the convex bridge and define the tip. Fade
+      // laterally into the cheeks so the nostril wings keep their width.
+      const ridge = smooth(.019, .003, Math.abs(x)) * smooth(.112, .13, z);
+      const bridge = Math.exp(-(((y - 1.662) / .014) ** 2));
+      const tip = Math.exp(-(((y - 1.634) / .007) ** 2));
+      base[i + 2] += ridge * (.0044 * tip - .008 * bridge);
       const side = smooth(.038, .059, Math.abs(x));
       const jaw = smooth(1.538, 1.572, y) * smooth(1.645, 1.59, y);
       const front = smooth(.015, .054, z);
@@ -285,8 +315,17 @@ export class Claudia {
       base[i + 1] += (.0006 + .0012 * corner) * chin;
       // Retract the chin pad gradually below the lower lip.
       const pad = smooth(.04, .012, Math.abs(x)) * smooth(1.585, 1.563, y) * smooth(.07, .112, z);
-      base[i + 2] -= .002 * pad;
+      base[i + 2] -= (.002 - .0017 * Math.exp(-(((y - 1.566) / .009) ** 2))) * pad;
       base[i + 1] -= .001 * chin;
+
+      // Blend the low central ridge into a continuous slope under the chin.
+      // The soft lower bound preserves curvature across the jaw.
+      const underside = smooth(.049, .02, Math.abs(x)) * smooth(.069, .078, z) * smooth(.123, .11, z);
+      if (underside > 0) {
+        const slope = 1.547 + .004 * smooth(.11, .077, z);
+        const lift = slope - base[i + 1];
+        base[i + 1] += underside * .5 * (lift + Math.hypot(lift, .0012));
+      }
 
       // Compress the lip border toward the closed seam, preserving the
       // opening and carrying the inner mouth with the moving corners.
@@ -295,6 +334,8 @@ export class Claudia {
       const lip = smooth(.041, .024, Math.abs(x)) * smooth(.028, .014, Math.abs(height)) * smooth(.102, .12, z);
       base[i] -= .0018 * smooth(0, .025, x) * lip;
       base[i + 1] -= height * .105 * lip;
+      const upperLip = smooth(1.58, 1.607, y) * smooth(1.624, 1.614, y);
+      base[i + 2] -= .0018 * upperLip * smooth(.029, .008, Math.abs(x)) * smooth(.107, .128, z);
     }
   }
 
