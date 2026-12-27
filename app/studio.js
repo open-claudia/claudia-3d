@@ -39,7 +39,7 @@ const total = 15884696; let got = 0;
 await claudia.load('assets/', n => {
   got += n; $('waitBar').style.width = Math.min(100, got / total * 100) + '%';
   $('waitText').textContent = got < total ? `Loading her, ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB` : 'Putting her together';
-}, { photoFace: params.has('photoFace') });
+}, { photoFace: params.get('photoFace') !== '0' });
 scene.add(claudia.root); claudia.curlSign = 1;
 
 let lightName; export function setLight(n) {
