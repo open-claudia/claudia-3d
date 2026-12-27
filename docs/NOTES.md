@@ -60,9 +60,9 @@ Her outer eye sockets, temples and upper cheeks sat too far forward, which left 
 
 ## Lower face width (issue #2)
 `shapeLowerFace` in `app/claudia.js` narrows the chin (6%), mid-jaw (2.5%) and lips (3.5%), at runtime, in both modes. No asset rebuild.
-- Check with `.venv/bin/python scoring/measure_lower_face.py renders/lower-face.png`. It compares against hand-traced jaw edges (`scoring/lower_face_trace.json`) of the sheet portrait and video frame 0.
-- Against the sheet: chin tip +13.4% to +6.4%, chin +3.8% to -1.8%, lower jaw +2.1% to -1.5%, mouth +5.9% to +3.3%.
-- Frame 0's lower face is about 8% narrower than the sheet's, so she is still wider than frame 0 (chin tip +23%).
-- Profile outline error 0.25 to 0.26 px. SFace 0.752 to 0.738 (mean of 7 small shifts).
+- Check with `.venv/bin/python scoring/measure_lower_face.py renders/lower-face.jpg`. It compares against hand-traced jaw edges (`scoring/lower_face_trace.json`) of the sheet portrait and video frame 0.
+- Against the sheet, after the midface wrap (#10): chin tip +12.0% to +5.1%, chin +2.7% to -3.0%, lower jaw +1.1% to -2.4%, mouth +5.8% to +3.0%.
+- Frame 0's lower face is about 8% narrower than the sheet's, so she is still wider than frame 0 (chin tip +22%).
+- Profile outline error 0.25 to 0.26 px. SFace, mean of 7 small shifts: 0.739 to 0.726 with `?photoFace`, 0.370 to 0.343 without.
 - Not fixed: the bottom of the chin sits about 2 mm low and keeps a slight knob. Raising it fixed the front but moved the under-chin profile by up to 2 px.
 - MediaPipe's irises wander by a pixel or two between renders, so absolute chin gaps are only good to about 4%. Changes are steadier, because before and after share one alignment.
