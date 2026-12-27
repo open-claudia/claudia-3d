@@ -46,6 +46,8 @@ The voice style `claudia.json` isn't published with this project, so without you
 
 `build.sh` replaces the files in `app/assets`, so commit or copy the folder first.
 
+`pipeline/stage1.npz` is not in Git. `build.sh` makes it, so run that once before `pipeline/clips.py`, `pipeline/hv.py` or `scoring/tune_clothes.py`.
+
 After changing the head, rebuild the experimental overlay from a fresh baseline:
 
     node tests/render.mjs renders/photo-face-baseline.jpg --face-projection=pipeline/t/photo-face-projection.json
@@ -55,6 +57,10 @@ After changing the head, rebuild the experimental overlay from a fresh baseline:
 To refit her side view to the profile portrait on the sheet, then rebuild the overlay again as above:
 
     .venv/bin/python scoring/tune_profile.py --apply
+
+To refit how far her eye sockets and temples wrap round her head, then build it in:
+
+    .venv/bin/python scoring/tune_midface.py && ./build.sh
 
 To refit her skin tone to the front, three-quarter and side photos together:
 
