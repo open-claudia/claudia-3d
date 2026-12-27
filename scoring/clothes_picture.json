@@ -1,0 +1,79 @@
+{
+ "rows": [
+  {
+   "name": "Neckline and straps (same camera)",
+   "photo": "bust",
+   "photo_box": [
+    0.5,
+    0.8,
+    0.4
+   ],
+   "view": "bust",
+   "box": [
+    0.5,
+    0.8,
+    0.4
+   ]
+  },
+  {
+   "name": "Upper body, front",
+   "photo": "front",
+   "photo_box": [
+    0.51,
+    0.62,
+    0.74
+   ],
+   "view": "front",
+   "box": [
+    0.5,
+    0.62,
+    0.74
+   ]
+  },
+  {
+   "name": "Full body, three-quarter",
+   "photo": "angle",
+   "photo_box": [
+    0.5,
+    0.5,
+    1
+   ],
+   "view": "angleStand",
+   "box": [
+    0.5,
+    0.5,
+    0.98
+   ]
+  },
+  {
+   "name": "Full body, back",
+   "photo": "back",
+   "photo_box": [
+    0.5,
+    0.5,
+    1
+   ],
+   "view": "backStand",
+   "box": [
+    0.5,
+    0.5,
+    0.98
+   ]
+  },
+  {
+   "name": "Socks and sneakers",
+   "photo": "angle",
+   "photo_box": [
+    0.45,
+    0.88,
+    0.24
+   ],
+   "view": "feet",
+   "box": [
+    0.5,
+    0.5,
+    0.95
+   ]
+  }
+ ]
+}

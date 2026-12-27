@@ -87,6 +87,16 @@ export const PHOTO_EYE_DEFAULTS = {
   lashCurlUpper: .0027, lashCurlLower: .0005,
 };
 
+// Skin tone gains for photoFace mode, linear RGB. scoring/tune_skin.py fits them with
+// the photo-face texture: the body skin below the jaw, and the eyelids while they are shut.
+// falloff darkens skin that turns away from the viewer, as the flash on the photographer's camera did.
+// Her outer cheeks are dark in the front portrait and bright from the side for that reason alone.
+export const PHOTO_SKIN_DEFAULTS = {
+  body: [0.8112, 0.8357, 0.8572],
+  lid: [1.0021, 1.014, 1.0421],
+  falloff: [0.426, 0.3367, 0.4854],
+};
+
 // Side-view weights for photoFace mode, in millimetres. scoring/tune_profile.py
 // fits them to the profile portrait on the sheet; live via claudia.setProfileParams().
 export const PHOTO_PROFILE_DEFAULTS = {
@@ -96,6 +106,24 @@ export const PHOTO_PROFILE_DEFAULTS = {
   hemFront: 12, hemBack: 2.3, lockBack: -1.8, lockTip: 28, backVolume: 32, crownBack: 9.4, fringeLift: 0.1,
   skinBump: 0.24,
 };
+
+// Hair weights for photoFace mode, fitted to the front, three-quarter and profile portraits by
+// scoring/tune_hair.py; live via claudia.setHairParams(). Lengths are millimetres.
+//   bob: how far the hair stands out, by azimuth (rows, front lock to nape) and height (columns, crown to hem)
+//   crown: height of the top, front to back; lock: front edge of the side hair, brow to hem; hem: lift, front lock to nape
+//   *Soft, *Clump, *Point: uneven ends, strands gathering into tufts, and how pointed the tufts are
+//   the last row is the shading: mirror-like glint, broad sheen, and how much single strands differ
+export const PHOTO_HAIR_DEFAULTS = {
+  bob: [[-6.9, -7.7, -7.3, -4.2, 0.1, 14.6, -6.2], [-1.8, -8.6, -9.7, -7.4, -2.5, 3.8, 9.7], [-7.6, -2.8, 2.5, 7.6, 13, 18.5, 24.3], [-18.3, -10.9, -3.2, 4.4, 12, 19.5, 27]],
+  crown: [-16, -14.6, 5.6], crownSide: 2.8, lock: [-13.1, -11.5, 15.1], hem: [16, 9.1, 19, 17.2], hemSoft: 6, hemClump: 0.35, fill: 0.6,
+  bangLeft: -1, bangRight: -4, bangOut: -3.6, bangSoft: 5, bangClump: 0.4, bangPoint: 5,
+  streakFrom: 0.3, streakTo: 6.6, streakLayer: 0.3, streakLong: 7, streakGather: 0.65, streakLift: 2.5, streakTurn: [-0.4, -11, -2.5], clip: [6.1, -6.4, -19.5], clipTurn: 12, clipSeat: 1,
+  glint: 0.05, glintPower: 110, sheen: 0.27, sheenPower: 12, sparkle: 0.6, streaky: 0.55, soft: 0.22, warm: 0.4, body: 0.36, shade: 0.6, width: 0.145, streakTone: 0.4, streakRed: 0.55,
+};
+const HAIR_AZ = [62, 100, 140, 180], HAIR_Y = [1.820, 1.775, 1.730, 1.685, 1.640, 1.595, 1.550];
+// the shading outside photoFace mode
+const HAIR_LOOK = { glint: .075, glintPower: 240, sheen: .3, sheenPower: 42, sparkle: 1, streaky: 1, soft: .22, warm: 0, body: .3, shade: .4, width: .145, streakTone: 1, streakRed: 0 };
+const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
 // heights of the depth weights, forehead to chin, and depths of the under-chin weights, front to throat
 const PROFILE_Y = [1.712, 1.700, 1.690, 1.680, 1.670, 1.660, 1.650, 1.642, 1.634, 1.627, 1.620, 1.613, 1.606, 1.600, 1.593, 1.586, 1.578, 1.570, 1.562, 1.554];
 const PROFILE_Z = [.116, .106, .096, .086, .076];
@@ -111,6 +139,41 @@ const curve = (knots, v, at) => {
 
 // The head and torso overlap at the collar. Use the same rest-space
 // displacement on both meshes and blend out before the clavicles.
+
+// Clavicle outline, shaped after fitNeck so the collar fit cannot flatten it.
+// Ridge, the hollow above it, the notch and the lower sternocleidomastoid, on the skin the tank leaves open.
+const CLAVICLE = { ridge: .0039, hollow: .0035, notch: .0024, below: .0011, scm: .0010, yc: 1.4805, slope: -.03, curve: .08, wr: .0065, hoff: .010, hw: .0075, on: 1 };
+function shapeClavicle(geometry) {
+  const K = CLAVICLE; if (!K.on) return;
+  const pos = geometry.attributes.position, n = pos.count;
+  geometry.computeVertexNormals();
+  const nrm = geometry.attributes.normal;
+  const sm = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const neck = { rx: 0.07118, ry: 0.07248, yc: 1.50759, back: 0.06, p: 2.01724 };
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i), ax = Math.abs(x), u = Math.max(ax - .016, 0);
+    const yc = K.yc + K.slope * u + K.curve * u * u;
+    const front = sm(-.005, .035, z) * (1 - sm(.112, .140, ax));
+    const span = sm(.010, .020, ax), dy = y - yc;
+    const ridge = Math.exp(-((dy / K.wr) ** 2));
+    const hollow = Math.exp(-(((dy - K.hoff) / K.hw) ** 2));
+    const below = Math.exp(-(((dy + .0100) / .0065) ** 2));
+    const notch = Math.exp(-((x / .0105) ** 2) - (((y - (K.yc + .0045)) / .0085) ** 2));
+    const t = Math.min(1, Math.max(0, (1.492 - y) / .044)), xs = .036 - .024 * t, ds = Math.abs(ax - xs);
+    const scm = Math.exp(-((ds / .0065) ** 2)) * sm(1.446, 1.456, y) * (1 - sm(1.486, 1.498, y));
+    let d = K.ridge * ridge * span - K.hollow * hollow * span - K.below * below * span - K.notch * notch + K.scm * scm;
+    d *= front * sm(1.404, 1.417, y) * (1 - sm(1.492, 1.504, y));
+    const fr = Math.min(1, Math.max(0, (z + .01) / .04));
+    const rxv = neck.rx * fr + (neck.rx + .006) * (1 - fr), ryv = neck.ry * fr + neck.back * (1 - fr);
+    const nf = (Math.pow(Math.pow(Math.abs(x / rxv), neck.p) + Math.pow(Math.abs((y - neck.yc) / ryv), neck.p), 1 / neck.p) - 1) * .07;
+    const exposed = sm(-.004, -.014, nf);
+    d = d > 0 ? d * exposed : d * exposed;
+    if (Math.abs(d) < 1e-7) continue;
+    pos.setXYZ(i, x + nrm.getX(i) * d, y + nrm.getY(i) * d, z + nrm.getZ(i) * d);
+  }
+  pos.needsUpdate = true;
+}
+
 function fitNeck(points, photoFace) {
   for (let i = 0; i < points.length; i += 3) {
     const x = points[i], y = points[i + 1], z = points[i + 2];
@@ -156,6 +219,7 @@ export class Claudia {
     this.eyeParams = { ...PHOTO_EYE_DEFAULTS };
     this.eyeUniforms = null;
     this.profileParams = structuredClone(PHOTO_PROFILE_DEFAULTS);
+    this.hairParams = structuredClone(PHOTO_HAIR_DEFAULTS);
     this.lights = { dir: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)), col: [0, 1, 2].map(() => new THREE.Vector3(1, 1, 1)) };
   }
 
@@ -195,15 +259,17 @@ export class Claudia {
   skinned(name, material, opts = {}) {
     const g = new THREE.BufferGeometry(), pos = this.arr(name + '.p').slice();
     if (name === 'body') fitNeck(pos, this.maps.face);
+    if (name === 'top' && !this.maps.face) pos.set(this.arr('top.plain'));   // the collar has a different shape without the photo face
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('rest', new THREE.BufferAttribute(pos.slice(), 3));
     g.setIndex(new THREE.BufferAttribute(this.arr(name + '.i'), 1));
+    if (name === 'body') shapeClavicle(g);
     if (this.man.arrays[name + '.uv']) g.setAttribute('uv', new THREE.BufferAttribute(this.arr(name + '.uv'), 2));
     if (this.man.arrays[name + '.bind']) g.setAttribute('trim', new THREE.BufferAttribute(this.arr(name + '.bind'), 1));
     if (this.man.arrays[name + '.ao']) g.setAttribute('ao', new THREE.BufferAttribute(Float32Array.from(this.arr(name + '.ao'), v => v / 255), 1));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(this.arr(name + '.si')), 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Float32Array.from(this.arr(name + '.sw'), v => v / 255), 4));
-    if (name === 'body' || name === 'h_skin') {
+    if (name === 'body' || name === 'h_skin' || name === 'top') {
       // Keep the collar circular when the clavicles move. Fade back to
       // the original weights toward the shoulders and upper neck.
       const neck = this.skeleton.bones.indexOf(this.bone.neck);
@@ -250,6 +316,7 @@ export class Claudia {
     const face = this.maps.face && texture(this.maps.face, uvs);
     this.uShut = uniform(0);
     let albedo = skin.rgb;
+    this.skinTone = Object.fromEntries(Object.entries(PHOTO_SKIN_DEFAULTS).map(([k, v]) => [k, uniform(new THREE.Vector3(...(face ? v : [1, 1, 1])))]));
     const ep = this.eyeParams;
     let eu = null;
     if (face) {
@@ -297,7 +364,7 @@ export class Claudia {
         return smoothstep(.016, .026, length(offset));
       });
       const coverage = mix(float(1), lids[0].mul(lids[1]), this.uShut);
-      albedo = mix(skin.rgb, face.rgb, face.a.mul(coverage));
+      albedo = mix(skin.rgb.mul(this.skinTone.lid), face.rgb, face.a.mul(coverage));
       // Feather the shadow from the lash roots across the outer canthus.
       for (const center of this.man.eyes.c) {
         const corner = rest.sub(vec3(float(center[0]).mul(eu.cornerXScale), float(center[1]).add(eu.cornerYOff), float(center[2] + .011)));
@@ -323,7 +390,7 @@ export class Claudia {
     // the soft plane under her jaw turns away from the light, which is what draws the chin
     const under = smoothstep(-.15, -.75, normalLocal.y).mul(smoothstep(1.556, 1.535, rest.y)), neck = smoothstep(1.475, 1.53, rest.y).mul(smoothstep(.092, .066, rest.z)).mul(smoothstep(1.575, 1.55, rest.y));
     const base = smoothstep(1.535, 1.492, rest.y);   // the painted neck melts into the body's own colour
-    M.skin.colorNode = vec4(mix(albedo, color(0xbd8a77), base).mul(mix(vec3(1), vec3(.62, .50, .46), max(under, neck.mul(.25)))), 1); M.skin.roughnessNode = dat.r; M.skin.emissiveNode = glow(albedo, dat.b.mul(base.oneMinus()));
+    M.skin.colorNode = vec4(mix(albedo, color(0xbd8a77).mul(this.skinTone.body), base).mul(mix(vec3(1), vec3(.62, .50, .46), max(under, neck.mul(.25)))), 1); M.skin.roughnessNode = dat.r; M.skin.emissiveNode = glow(albedo, dat.b.mul(base.oneMinus()));
     const collar = face ? smoothstep(1.524, 1.504, rest.y) : float(0);
     this.skinBump = uniform((face ? this.profileParams.skinBump : .34) / 1000);
     M.skin.normalNode = bump(dat.g, collar.oneMinus().mul(this.skinBump));
@@ -333,11 +400,14 @@ export class Claudia {
     const tone = mx_noise_float(rest.mul(24)).mul(.5).add(mx_noise_float(rest.mul(70)).mul(.25));
     const fk = smoothstep(.62, .80, mx_noise_float(rest.mul(330))).mul(smoothstep(1.2, 1.36, rest.y)).mul(.30);
     // same base colour as the painted head where the two meet
-    const bodyCol = mix(mix(color(0xbd8a77), color(0xb07c68), clamp(tone.mul(.5).add(.12), 0, .5).mul(smoothstep(1.50, 1.44, rest.y))), color(0xb07a58), fk.mul(smoothstep(1.50, 1.46, rest.y)));
+    const bodyCol = mix(mix(color(0xbd8a77), color(0xb07c68), clamp(tone.mul(.5).add(.12), 0, .5).mul(smoothstep(1.50, 1.44, rest.y))), color(0xb07a58), fk.mul(smoothstep(1.50, 1.46, rest.y))).mul(this.skinTone.body);
     M.body = new THREE.MeshPhysicalNodeMaterial({ roughness: .5, specularIntensity: .62, ior: 1.42 });
     M.body.colorNode = bodyCol; M.body.emissiveNode = glow(bodyCol, float(0));
     if (face) {
       M.skin.colorNode = vec4(mix(M.skin.colorNode.rgb, bodyCol, collar), 1);
+      const away = clamp(dot(normalize(positionView.negate()), normalView), 0, 1).oneMinus(), outer = max(smoothstep(.028, .055, abs(rest.x)), smoothstep(1.565, 1.54, rest.y));   // the front plane keeps the portrait's own shading
+      const flash = k => exp(this.skinTone.falloff.mul(away).mul(k).negate());
+      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(flash(float(1)));
       M.skin.roughnessNode = mix(dat.r, float(.5), collar);
       M.skin.clearcoatNode = collar.oneMinus().mul(.22);
     }
@@ -408,19 +478,27 @@ export class Claudia {
     const trim = attribute('trim', 'float');
     // the fuzz on cloth catches light where it turns away from you
     const nap = k => pow(float(1).sub(clamp(abs(dot(normalView, normalize(positionView))), 0, 1)), 3).mul(k).add(1);
-    const ribs = sin(rest.x.mul(1750)).mul(clamp(float(1.7).sub(fwidth(rest.x.mul(1750))), 0, 1)).mul(trim.oneMinus());
-    M.top = new THREE.MeshPhysicalNodeMaterial({ roughness: .86, side: THREE.DoubleSide });
-    M.top.colorNode = this.tint.top.mul(ribs.mul(.045).add(.955)); M.top.normalNode = select(trim.greaterThan(.5), normalView, bump(ribs.mul(.00016).add(mx_noise_float(rest.mul(vec3(34, 16, 34))).mul(.0011)), float(1)));
+    // her tank: fine upright ribs wound round her with the uv, flat binding at the neck and arms (trim < 1), a stitched hem
+    const O = this.man.outfit ?? {}, fit = { rib_pitch: .0025, rib_shade: .10, rib_depth: .00011, top: 0xf0f5f8, pants: 0x17181b, shoes: 0xe4e3dc, sock: 0xeceef0, tank_hem: 1.185, ...O };
+    for (const k of ['top', 'pants']) this.tint[k].value.set(fit[k]);
+    const knit = (u, pitch) => { const p = u.mul(2 * Math.PI / pitch); return sin(p).add(sin(p.mul(2)).mul(.22)).mul(clamp(float(1.9).sub(fwidth(p).mul(.8)), 0, 1)); };
+    const ribs = knit(uv().x, fit.rib_pitch), cross_ = knit(uv().y, fit.rib_pitch), bound = smoothstep(.96, 1.0, trim), up = rest.y.sub(fit.tank_hem);
+    const line = (v, at, w) => { const e = fwidth(v).add(w); return smoothstep(e, float(0), abs(v.sub(at))).mul(clamp(float(w).div(fwidth(v).max(1e-5)).mul(2), .25, 1)); };
+    const sewn = max(max(line(trim, 1.0, .06), line(trim, 1.16, .04).mul(.6)), max(line(up, .0150, .0006), line(up, .0125, .0005).mul(.6)).mul(bound)).mul(smoothstep(1.480, 1.440, rest.y));   // the two bindings meet on the strap: no seam there
+    M.top = new THREE.MeshPhysicalNodeMaterial({ roughness: .92, specularIntensity: .35, side: THREE.DoubleSide });
+    M.top.colorNode = this.tint.top.mul(mix(cross_.mul(.7), ribs, bound).mul(.5).sub(.5).mul(fit.rib_shade).add(1)).mul(sewn.mul(-.22).add(1));
+    // no bump on the binding: it drew black specks along the edges
+    M.top.normalNode = mix(normalView, bump(ribs.mul(fit.rib_depth).add(mx_noise_float(rest.mul(vec3(30, 13, 30))).mul(.0010)), float(1)), smoothstep(1.05, 1.2, trim)).normalize();
     this.uCoat = uniform(1);
     M.top.opacityNode = select(abs(rest.x).greaterThan(mix(float(.098), float(.080), smoothstep(1.05, 1.3, rest.y))).or(rest.z.lessThan(.03)).and(this.uCoat.greaterThan(.5)).or(rest.y.lessThan(1.045)), float(0), float(1)); M.top.alphaTest = .5;
     const hd = this.bone.handL.rest, fo = this.bone.foreL.rest.clone().sub(hd).normalize(), along = abs(rest.x).sub(hd.x).mul(fo.x).add(rest.y.sub(hd.y).mul(fo.y)).add(rest.z.sub(hd.z).mul(fo.z));
     M.body.opacityNode = select(abs(rest.x).greaterThan(.125).and(along.greaterThan(.035)).or(abs(rest.x).lessThan(.3).and(rest.z.lessThan(.0)).and(rest.y.greaterThan(1.1)).and(rest.y.lessThan(1.478))).or(abs(rest.x).greaterThan(.088).and(abs(rest.x).lessThan(.3)).and(rest.z.lessThan(.035)).and(rest.y.greaterThan(1.34))).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.body.alphaTest = .5;
-    M.pants = new THREE.MeshPhysicalNodeMaterial({ roughness: .74, side: THREE.DoubleSide });
-    const crease = smoothstep(.0045, .0, abs(abs(rest.x).sub(mix(float(.168), float(.112), smoothstep(.1, .9, rest.y))))).mul(smoothstep(.0, .05, rest.z)).mul(smoothstep(.95, .85, rest.y));
-    M.pants.opacityNode = select(rest.z.lessThan(-.02).and(rest.y.greaterThan(.74)).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.pants.alphaTest = .5; M.pants.colorNode = this.tint.pants.mul(nap(1.2));
-    // under the coat the trousers sit closer to the leg, so the two cloths never cross
-    M.pants.positionNode = positionLocal.sub(normalLocal.mul(smoothstep(.06, .10, abs(rest.x)).mul(smoothstep(.40, .60, rest.y)).mul(this.uCoat).mul(.024)));
-    M.pants.normalNode = bump(weave(2600).mul(calm(2600)).mul(.00006).add(mx_noise_float(rest.mul(vec3(17, 9, 17))).mul(.0034)).add(crease.mul(.0012)), float(1));
+    M.pants = new THREE.MeshPhysicalNodeMaterial({ roughness: .82, specularIntensity: .5, side: THREE.DoubleSide });
+    // black stretch shorts: matt jersey, a narrow turned edge, one seam down the front and back
+    const mid = smoothstep(.0011, .0002, abs(rest.x)).mul(smoothstep(.0012, .0004, fwidth(rest.x)));
+    M.pants.opacityNode = select(rest.z.lessThan(-.02).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.pants.alphaTest = .5;
+    M.pants.colorNode = this.tint.pants.mul(nap(.7)).mul(float(1).sub(max(mid.mul(.4), line(trim, 1.0, .05).mul(.35))));
+    M.pants.normalNode = mix(normalView, bump(weave(2600).mul(calm(2600)).mul(.00004).add(mx_noise_float(rest.mul(vec3(13, 30, 13))).mul(.0011)), float(1)), smoothstep(.95, 1.1, trim)).normalize();
     M.coat = new THREE.MeshPhysicalNodeMaterial({ roughness: .9, side: THREE.DoubleSide });
     // wool twill: diagonal yarns, a little uneven in colour, edges stitched
     const face2 = normalLocal.mul(normalLocal), yarn = (u, v) => { const p = u.mul(1500).add(v.mul(1700)); return sin(p).mul(clamp(float(1.5).sub(fwidth(p).mul(1.3)), 0, 1)); };
@@ -433,10 +511,13 @@ export class Claudia {
     M.coat.normalNode = bump(mx_noise_float(rest.mul(vec3(22, 10, 22))).mul(.0040).add(mx_noise_float(rest.mul(vec3(9, 34, 9))).mul(smoothstep(.17, .25, abs(rest.x))).mul(.0050)).add(twill.mul(.00009)).sub(seam.mul(.0012)), float(1));
     M.skirt = M.coat.clone();
     M.skirt.colorNode = M.coat.colorNode.mul(.88); M.skirt.normalNode = bump(mx_noise_float(rest.mul(vec3(26, 14, 26))).mul(.0016).add(twill.mul(.00007)), float(1));
+    // off-white leather sneakers on a rubber sole, cotton laces, ribbed socks (tags 0 to 3)
     M.shoes = new THREE.MeshPhysicalNodeMaterial({ roughness: .55, side: THREE.DoubleSide });
-    const panel = smoothstep(.0012, .0, abs(sin(rest.z.mul(46).add(rest.y.mul(30))).mul(.02))).mul(select(trim.lessThan(.5), float(1), float(0)));
-    M.shoes.colorNode = mix(color(0xe4e3dc), color(0xd2d2cb), trim.mul(.5)).mul(panel.mul(-.18).add(1));
-    M.clay = new THREE.MeshPhysicalNodeMaterial({ roughness: .3, clearcoat: .8, clearcoatRoughness: .12 }); M.clay.colorNode = color(0xf08a1c);
+    const isSock = trim.greaterThan(2.5), kSock = knit(uv().x, .0030);
+    M.shoes.colorNode = select(isSock, color(fit.sock).mul(kSock.mul(.5).sub(.5).mul(.16).add(1)), color(fit.shoes).mul(select(trim.greaterThan(1.5), float(1.06), select(trim.greaterThan(.5), float(.97), float(1)))));
+    M.shoes.roughnessNode = select(isSock, float(.93), select(trim.greaterThan(1.5), float(.85), select(trim.greaterThan(.5), float(.62), float(.46))));
+    M.shoes.normalNode = mix(normalView, bump(kSock.mul(.00012), float(1)), smoothstep(2.4, 2.6, trim)).normalize();
+    M.clay = new THREE.MeshPhysicalNodeMaterial({ roughness: .3, clearcoat: .8, clearcoatRoughness: .12 }); M.clay.colorNode = color(face ? 0xdc6a2c : 0xf08a1c); if (face) { M.clay.roughness = .55; M.clay.clearcoat = .15; }
     for (const m of [M.skin, M.body, M.top, M.pants, M.shoes]) shut(m, m === M.skin || m === M.body ? .38 : .55); shut(M.coat, .5); shut(M.mouth, .3); shut(M.gums, .3); shut(M.teeth, .3);
   }
 
@@ -659,10 +740,10 @@ export class Claudia {
     const H = this.man.hair, n = H.n, K = H.k, q = this.arr('hair.p'), at = this.arr('hair.a'), h = this.bone.head.rest;
     const p = new Float32Array(n * K * 3), rest = new Float32Array(n * K * 4);
     for (let i = 0; i < p.length; i++) p[i] = H.lo[i % 3] + q[i] / 65535 * (H.hi[i % 3] - H.lo[i % 3]);
-    if (this.maps.face) this.fitSideHair(p, at, n, K);
+    if (this.maps.face) { this.fitSideHair(p, at, n, K); this.shapeHair(p, this.hairInfo().map(v => v * 255), n, K); }
     for (let i = 0; i < n * K; i++) { rest[i * 4] = p[i * 3] - h.x; rest[i * 4 + 1] = p[i * 3 + 1] - h.y; rest[i * 4 + 2] = p[i * 3 + 2] - h.z; }
     for (let s = 0; s < n; s++) for (let k = 1; k < K; k++) { const a = (s * K + k) * 4; rest[a + 3] = HEAD * Math.hypot(rest[a] - rest[a - 4], rest[a + 1] - rest[a - 3], rest[a + 2] - rest[a - 2]); }
-    return rest;
+    this.restHair = rest; return rest;
   }
 
   // Shape the bob to the profile portrait: a level hem at the chin, front
@@ -685,18 +766,90 @@ export class Claudia {
     }
   }
 
+  // Shape the bob, fringe and ends to the three portraits. Runs after fitSideHair, on the same rest-space strands.
+  shapeHair(p, at, n, K) {
+    const f = this.hairParams, deg = 180 / Math.PI, axis = .016, up = HAIR_AZ.map(a => -a), q = new Float32Array(K * 3);
+    const across = (v, a) => curve(up, v, -a);
+    // the middle of the streak at each step along its strands
+    const streak = new Float32Array(K); let dyedCount = 0;
+    for (let s = 0; s < n; s++) if (at[s * 4 + 1] === 255) { dyedCount++; for (let k = 1; k < K; k++) { const i = (s * K + k) * 3; streak[k] += Math.atan2(p[i], p[i + 2] - axis); } }
+    for (let k = 1; k < K; k++) streak[k] /= dyedCount || 1;
+    // where the tuft nearest an azimuth has its middle
+    const tuft = (a, step, seed) => { const c = Math.round(a / step); return (c + (hash(c, seed) - .5) * .7) * step; };
+    for (let s = 0; s < n; s++) {
+      const o = s * K * 3, tip = o + (K - 1) * 3, bang = at[s * 4 + 3] > 127;
+      // length: resample the strand to its new end
+      const side = Math.atan2(p[tip], p[tip + 2] - axis) * deg, a = Math.abs(side), long = Math.pow(hash(s, 1), 3);
+      let less, turn;
+      if (bang) {
+        const to = tuft(side, 6.5, 3) - side;
+        turn = to * f.bangClump; less = (side > 0 ? f.bangLeft : f.bangRight) + f.bangSoft * (long + hash(Math.round(side / 6.5), 5) - .5) + f.bangPoint * Math.min(1, Math.abs(to) / 4);
+      } else {
+        const to = tuft(side, 4.5, 4) - side;
+        turn = to * f.hemClump; less = across(f.hem, a) + f.hemSoft * (long + .5 * hash(Math.round(side / 4.5), 6) - .25) + f.hemSoft * .5 * Math.min(1, Math.abs(to) / 3);
+      }
+      const dyed = at[s * 4 + 1] === 255;
+      if (dyed) { turn = 0; less -= f.streakLong; }
+      let len = 0; for (let k = 1; k < K; k++) { const i = o + k * 3; len += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2], p[i + 2] - p[i - 1]); }
+      const keep = Math.max(.35, 1 - less / 1000 / len);
+      for (let k = 0; k < K; k++) { const t = k * keep, j = Math.min(K - 2, Math.floor(t)), u = t - j; for (let c = 0; c < 3; c++) q[k * 3 + c] = p[o + j * 3 + c] * (1 - u) + p[o + j * 3 + 3 + c] * u; }
+      p.set(q, o);
+      for (let k = 1; k < K; k++) {
+        const i = o + k * 3, t = k / (K - 1), x = p[i], y = p[i + 1], z = p[i + 2] - axis, r = Math.hypot(x, z), az = Math.atan2(x, z), w = Math.abs(az) * deg;
+        let out = 0; if (w > 40 || !bang) { let v = []; for (const row of f.bob) v.push(curve(HAIR_Y, row, y)); out = across(v, w); }
+        if (bang) out = f.bangOut * smooth(1.79, 1.72, y) + (out - f.bangOut * smooth(1.79, 1.72, y)) * smooth(40, 62, w);
+        let A = az + turn / deg * t * t * t;
+        if (dyed) { A += (streak[k] - az) * f.streakGather * smooth(0, .35, t) + curve([1, .5, 0], [f.streakTurn[2], f.streakTurn[1], f.streakTurn[0]], t) / deg; out += f.streakLift * smooth(0, .3, t); }   // one ribbon, lying over the black
+        if (!bang && out > 0) out *= 1 - f.fill * hash(s, 9) * smooth(1.66, 1.60, y);   // the inner hair stays by the jaw
+        const R = r + out / 1000 * smooth(0, .075, r);
+        p[i] = Math.sin(A) * R; p[i + 2] = axis + Math.cos(A) * R;
+        const high = smooth(1.755, 1.835, y);
+        if (high > 0) p[i + 1] += high / 1000 * (curve([.09, .02, -.06], f.crown, p[i + 2]) + f.crownSide * smooth(.015, .075, Math.abs(x)));
+        if (!bang) p[i + 2] += curve([1.665, 1.605, 1.550], f.lock, y) / 1000 * smooth(105, 66, w) * smooth(1.71, 1.66, y);
+      }
+    }
+  }
+
+  // Per-strand layer, streak, random and fringe flags. The photos have one unbroken streak, so in
+  // photoFace mode it is the strands rooted side by side in one narrow band.
+  hairInfo() {
+    const H = this.man.hair, n = H.n, K = H.k, q = this.arr('hair.p'), at = this.arr('hair.a'), info = Float32Array.from(at, v => v / 255);
+    if (!this.maps.face) return info;
+    const f = this.hairParams, root = (s, c) => H.lo[c] + q[s * K * 3 + c] / 65535 * (H.hi[c] - H.lo[c]);
+    for (let s = 0; s < n; s++) {
+      const x = root(s, 0), y = root(s, 1) - 1.70, z = root(s, 2) - .016, az = Math.atan2(x - .002, z + .001) * 180 / Math.PI;
+      const wide = az + (hash(s, 7) - .5) * 1.2, tip = (s * K + K - 1) * 3, falls = H.lo[0] + q[tip] / 65535 * (H.hi[0] - H.lo[0]) > .012;   // to her left of the parting
+      info[s * 4 + 1] = info[s * 4 + 3] > .5 && falls && wide > f.streakFrom && wide < f.streakTo && info[s * 4] > f.streakLayer && y / Math.hypot(x, y, z) < .788 ? 1 : 0;
+    }
+    return info;
+  }
+
+  setHairParams(patch = {}) {
+    if (!this.maps?.face) return;
+    Object.assign(this.hairParams, structuredClone(patch));
+    for (const k in this.hairLook) this.hairLook[k].value = this.hairParams[k];
+    this.uWidth.value = this.hairParams.width / 1000;
+    if (this.hairBuffer) {
+      this.hairBuffer.array.set(this.hairRest()); this.hairBuffer.needsUpdate = true;
+      this.infoBuffer.array.set(this.hairInfo()); this.infoBuffer.needsUpdate = true;
+      this.renderer.compute(this.hairInit);
+    }
+    this.placeClip();
+  }
+
   // ------------------------------------------------------------------ hair: every strand is simulated in a compute shader
   makeHair() {
-    const H = this.man.hair, n = H.n, K = H.k, q = this.arr('hair.p'), at = this.arr('hair.a');
+    const H = this.man.hair, n = H.n, K = H.k;
     const rest = this.hairRest();
-    const info = Float32Array.from(at, v => v / 255);
+    const info = this.hairInfo(), look = this.maps.face ? this.hairParams : HAIR_LOOK;
+    const F = this.hairLook = {}; for (const k in HAIR_LOOK) F[k] = uniform(look[k]);
     this.uHead = uniform(new THREE.Matrix4()); this.uLag = uniform(new THREE.Vector3()); this.uWind = uniform(new THREE.Vector3()); this.uTime = uniform(0);
     // colliders: skull, jaw, neck, shoulders
     this.ball = Array.from({ length: 7 }, () => new THREE.Vector4()); const balls = uniformArray(this.ball, 'vec4');
     const W = 1024, tex = (d, w, f = THREE.RGBAFormat) => { const t = new THREE.DataTexture(d, w, d.length / 4 / w, f, THREE.FloatType); t.needsUpdate = true; return t; };
     let point, meta;
     if (this.gpu) {
-      const R = instancedArray(rest, 'vec4'), pos = instancedArray(n * K, 'vec4'), old = instancedArray(n * K, 'vec4'), I = instancedArray(info, 'vec4'); this.hairBuffer = R.value;
+      const R = instancedArray(rest, 'vec4'), pos = instancedArray(n * K, 'vec4'), old = instancedArray(n * K, 'vec4'), I = instancedArray(info, 'vec4'); this.hairBuffer = R.value; this.infoBuffer = I.value;
       const home = id => this.uHead.mul(vec4(R.element(id).xyz, 1)).xyz;
       this.hairInit = Fn(() => { const p = home(instanceIndex); pos.element(instanceIndex).assign(vec4(p, 0)); old.element(instanceIndex).assign(vec4(p, 0)); })().compute(n * K);
       this.hairStep = Fn(() => {
@@ -745,28 +898,29 @@ export class Claudia {
     const f2 = kf.mul(kf), f3 = f2.mul(kf);   // Catmull-Rom, so the curve has no corners
     const onCurve = g1.mul(2).add(g2.sub(g0).mul(kf)).add(g0.mul(2).sub(g1.mul(5)).add(g2.mul(4)).sub(g3).mul(f2)).add(g1.mul(3).sub(g0).sub(g2.mul(3)).add(g3).mul(f3)).mul(.5);
     const P = onCurve.add(lock), tan = normalize(mix(g2.sub(g0), g3.sub(g1), kf)), eye = normalize(cameraPosition.sub(P)), across = normalize(cross(tan, eye));
-    this.uWidth = uniform(.000145); this.uPixel = uniform(.0004);     // uPixel: size of a pixel one metre away
+    this.uWidth = uniform(look.width / 1000); this.uPixel = uniform(.0004);     // uPixel: size of a pixel one metre away
     const taper = float(1).sub(pow(t, 4).mul(.75)), px = length(cameraPosition.sub(P)).mul(this.uPixel);
     mat.positionNode = P.add(across.mul(side).mul(max(this.uWidth.mul(taper), px.mul(.42))));
     const vT = varying(tan, 'vHairT'), vM = varying(info1, 'vHairM'), vt = varying(t, 'vHairK'), vR = varying(vec3(rnd(8), rnd(9), rnd(10)), 'vHairR');
     this.uSkull = uniform(new THREE.Vector3());
     mat.colorNode = Fn(() => {
       const T = normalize(vT), V = normalize(cameraPosition.sub(positionWorld)), out = positionWorld.sub(this.uSkull).mul(vec3(1, .75, 1));
-      const N = normalize(out.sub(T.mul(dot(out, T)))), dye = this.tint.streak.mul(mix(vec3(.62, .30, .14), vec3(1.05, .80, .52), vR.x));
-      const base = mix(this.tint.hair.mul(vR.x.mul(.9).add(.55)), dye, vM.y).toVar();
+      const N = normalize(out.sub(T.mul(dot(out, T)))), dye = this.tint.streak.mul(mix(vec3(.62, .30, .14), vec3(1.05, .80, .52), mix(float(.5), vR.x, F.streaky))).mul(F.streakTone).mul(mix(vec3(1), vec3(1, .55, .42), F.streakRed));
+      const base = mix(this.tint.hair.mul(mix(float(1), vR.x.mul(.9).add(.55), F.streaky)).mul(mix(vec3(1), vec3(1.25, 1, .80), F.warm)), dye, vM.y).toVar();
       // strands near the scalp sit in the shade of the ones above
-      const deep = mix(float(.40), float(1), smoothstep(.10, .85, vM.x.add(vM.w.mul(.30)))).mul(mix(float(.55), float(1), smoothstep(0, .30, vt))).mul(vR.y.mul(.6).add(.7));
-      const sum = base.mul(this.uLight.amb).mul(N.y.mul(.35).add(.65)).mul(.8).toVar(), jit = vR.x.sub(.5).mul(.22), glint = vR.z.mul(vR.z).mul(2.2).add(.12);
+      const deep = mix(F.shade, float(1), smoothstep(.10, .85, vM.x.add(vM.w.mul(.30)))).mul(mix(float(.55), float(1), smoothstep(0, .30, vt))).mul(mix(float(1), vR.y.mul(.6).add(.7), F.streaky));
+      const sum = base.mul(this.uLight.amb).mul(N.y.mul(.35).add(.65)).mul(.8).toVar(), jit = vR.x.sub(.5).mul(F.soft), glint = mix(float(.85), vR.z.mul(vR.z).mul(2.2).add(.12), F.sparkle), cool = mix(vec3(.90, .96, 1.08), vec3(1.06, .96, .86), F.warm);
       Loop({ start: int(0), end: int(3) }, ({ i }) => {
         const L = this.uLight.dir.element(i), C = this.uLight.col.element(i), Hh = normalize(L.add(V)), nl = dot(N, L), lit = smoothstep(-.25, .9, nl);
         const tl = dot(T, L), diff = sqrt(max(float(1).sub(tl.mul(tl)), 0)).mul(lit);
         const lobe = (sh, p) => { const th = dot(normalize(T.add(N.mul(sh))), Hh); return pow(sqrt(max(float(1).sub(th.mul(th)), 0)), p); };
-        const s1 = lobe(jit.add(.07), 240), s2 = lobe(jit.sub(.13), 42);
+        const s1 = lobe(jit.add(.07), F.glintPower), s2 = lobe(jit.sub(.13), F.sheenPower);
         const rim = pow(float(1).sub(abs(dot(N, V))), 4).mul(clamp(dot(L, V).negate().mul(.6).add(.4), 0, 1)).mul(.5);
-        sum.addAssign(C.mul(base.mul(diff).mul(.30).add(vec3(.90, .96, 1.08).mul(s1).mul(lit).mul(glint).mul(.075)).add(base.mul(2.2).add(.010).mul(s2).mul(lit).mul(glint).mul(.30)).add(base.add(.03).mul(rim))));
+        sum.addAssign(C.mul(base.mul(diff).mul(F.body).add(cool.mul(s1).mul(lit).mul(glint).mul(F.glint)).add(base.mul(2.2).add(.010).mul(s2).mul(lit).mul(glint).mul(F.sheen)).add(base.add(.03).mul(rim))));
       });
       return sum.mul(deep);
     })();
+    mat.userData.streak = vM.y;   // lets scoring/hair_render_worker.mjs draw hair and streak as flat masks
     const m = new THREE.Mesh(g, mat); m.count = n * KIDS; m.frustumCulled = false; m.name = 'hair';
     this.hair = m; this.parts.hair = m; this.root.add(m); this.strands = n * KIDS;
     // the guides alone, a little wider, are enough to cast the shadow
@@ -785,10 +939,23 @@ export class Claudia {
       s[i ? 'lineTo' : 'moveTo'](Math.sin(a + .12) * q, Math.cos(a + .12) * q);
     }
     const g = new THREE.ExtrudeGeometry(s, { depth: .0014, bevelEnabled: true, bevelSize: .0007, bevelThickness: .0008, bevelSegments: 3 });
-    const m = new THREE.Mesh(g, this.mat.clay), h = this.bone.head.rest;
-    m.position.set(H.clip[0] - h.x, H.clip[1] - h.y, H.clip[2] - h.z);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(...H.clipn)); m.castShadow = true;
-    this.bone.head.add(m); this.parts.clip = m;
+    const m = new THREE.Mesh(g, this.mat.clay); m.castShadow = true;
+    this.bone.head.add(m); this.parts.clip = m; this.placeClip();
+  }
+
+  placeClip() {
+    const m = this.parts.clip, H = this.man.hair, h = this.bone.head.rest, f = this.hairParams, by = this.maps.face ? f.clip : [0, 0, 0]; if (!m) return;
+    m.position.set(H.clip[0] - h.x + by[0] / 1000, H.clip[1] - h.y + by[1] / 1000, H.clip[2] - h.z + by[2] / 1000);
+    const out = new THREE.Vector3(...H.clipn); if (this.maps.face) out.applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(f.clipTurn));
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), out);
+    if (!this.maps.face || !f.clipSeat) return;
+    // rest it on the hair under it, wherever the bob's weights have put that
+    const p = this.restHair, c = m.position, near = [];
+    for (let i = 0; i < p.length; i += 4) {
+      const x = p[i] - c.x, y = p[i + 1] - c.y, z = p[i + 2] - c.z, deep = x * out.x + y * out.y + z * out.z;
+      if (x * x + y * y + z * z - deep * deep < .012 ** 2 && Math.abs(deep) < .04) near.push(deep);
+    }
+    near.sort((a, b) => a - b); if (near.length) c.addScaledVector(out, near[Math.floor(near.length * .985)] + .0015);
   }
 
   // ------------------------------------------------------------------ coat skirt: a coarse cloth drives the one you see
@@ -913,6 +1080,25 @@ export class Claudia {
     if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); }
   }
 
+  // The mocap rolls the neck while the head is held level, so the neck cylinder
+  // turns under the jaw and slides out sideways. Roll the neck with the head
+  // (keeping the head's own orientation), and share half the neck/head twist.
+  followHead(amount = 1) {
+    const neck = this.bone.neck, H = this.bone.head;
+    neck.updateWorldMatrix(true, true);
+    const headWorld = H.getWorldQuaternion(new THREE.Quaternion());
+    const neckWorld = neck.getWorldQuaternion(new THREE.Quaternion());
+    const ne = new THREE.Euler().setFromQuaternion(neckWorld, 'YXZ'), he = new THREE.Euler().setFromQuaternion(headWorld, 'YXZ');
+    const dz = Math.atan2(Math.sin(he.z - ne.z), Math.cos(he.z - ne.z));
+    const dy = Math.atan2(Math.sin(he.y - ne.y), Math.cos(he.y - ne.y));
+    const desired = new THREE.Quaternion().setFromEuler(new THREE.Euler(ne.x, ne.y + dy * (this.neckYawFollow ?? 0.5), ne.z + dz * amount, 'YXZ'));
+    const parent = neck.parent.getWorldQuaternion(new THREE.Quaternion());
+    neck.quaternion.copy(parent.invert().multiply(desired));
+    neck.updateWorldMatrix(true, true);
+    H.quaternion.copy(neck.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(headWorld));
+    H.updateWorldMatrix(true, true);
+  }
+
   gaze(dt) {
     const e = this.eye, H = this.bone.head, v = this._v ??= new THREE.Vector3(), q = this._q ??= new THREE.Quaternion(), eu = this._e ??= new THREE.Euler();
     this.root.updateMatrixWorld(true);
@@ -931,6 +1117,7 @@ export class Claudia {
     q.setFromEuler(eu.set(-this.headTurn.pitch * .4, this.headTurn.yaw * .4, 0, 'YXZ')); this.bone.neck.quaternion.multiply(q);
     q.setFromEuler(eu.set(-this.headTurn.pitch * .6 + nod, this.headTurn.yaw * .6, tilt, 'YXZ')); H.quaternion.multiply(q);
     H.updateWorldMatrix(true, true);
+    if (!this.frozen && this.neckFollow !== 0) this.followHead(this.neckFollow ?? 1);
     local.copy(to).applyQuaternion(H.getWorldQuaternion(q).invert()); yaw = Math.atan2(local.x, local.z); pitch = Math.asin(THREE.MathUtils.clamp(local.y, -1, 1));
     if ((e.next -= dt) < 0) { e.next = .5 + Math.random() * 2.2; e.sx = (Math.random() - .5) * .07; e.sy = (Math.random() - .5) * .04; }
     const seen = Math.abs(yaw) < 1.1 ? this.lookAmount : 0, k = this.frozen ? 0 : 1;

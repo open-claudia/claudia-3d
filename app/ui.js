@@ -18,8 +18,8 @@ const MOODS = {
 const MUSCLES = { Brows: ['browInnerUp', 'browOuterUp'], Eyelids: ['eyeBlink'], Smile: ['mouthSmile'], Jaw: ['jawOpen'], Pout: ['mouthPucker'] };
 const COLOURS = {
   Coat: ['coat', { 'Slate grey': 0x59636b, Black: 0x1d1e21, Oat: 0xb9ab93, 'Deep green': 0x3c5148 }],
-  Top: ['top', { White: 0xf0f5f8, Black: 0x1b1c1f, 'Pale blue': 0x9fb6c4 }],
-  Trousers: ['pants', { Black: 0x17181b, Stone: 0x8f897c, Denim: 0x33465c }],
+  Top: ['top', { White: 0xe2eaf5, Black: 0x1b1c1f, 'Pale blue': 0x9fb6c4 }],
+  Shorts: ['pants', { Black: 0x232323, Stone: 0x8f897c, Denim: 0x33465c }],
 };
 const LAYERS = {
   Hair: ['hair', 'clip'], Face: ['h_skin', 'h_mouth', 'h_sock', 'h_gums', 'h_teeth', 'h_tear', 'h_lash', 'eyeL', 'eyeR'],

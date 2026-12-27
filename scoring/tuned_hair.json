@@ -1,0 +1,244 @@
+{
+ "cameras": {
+  "three-quarter": {
+   "yaw": -28.708,
+   "pitch": 11.765,
+   "roll": 5.42,
+   "scale": 1112.522,
+   "x": 130.822,
+   "y": 260.715,
+   "dist": 0.86
+  }
+ },
+ "eye_align": {
+  "front": [
+   [
+    1.0097,
+    0.0012,
+    -4.4897
+   ],
+   [
+    -0.0012,
+    1.0097,
+    -4.0696
+   ]
+  ],
+  "three-quarter": [
+   [
+    0.9753,
+    -0.0189,
+    3.6659
+   ],
+   [
+    0.0189,
+    0.9753,
+    3.4304
+   ]
+  ],
+  "video": [
+   [
+    0.4208,
+    0.0099,
+    61.4125
+   ],
+   [
+    -0.0099,
+    0.4208,
+    7.802
+   ]
+  ],
+  "side": [
+   [
+    1.0,
+    0.0,
+    4.1961
+   ],
+   [
+    0.0,
+    1.0,
+    -0.9054
+   ]
+  ]
+ },
+ "params": {
+  "bob": [
+   [
+    -6.9,
+    -7.7,
+    -7.3,
+    -4.2,
+    0.1,
+    14.6,
+    -6.2
+   ],
+   [
+    -1.8,
+    -8.6,
+    -9.7,
+    -7.4,
+    -2.5,
+    3.8,
+    9.7
+   ],
+   [
+    -7.6,
+    -2.8,
+    2.5,
+    7.6,
+    13.0,
+    18.5,
+    24.3
+   ],
+   [
+    -18.3,
+    -10.9,
+    -3.2,
+    4.4,
+    12.0,
+    19.5,
+    27.0
+   ]
+  ],
+  "crown": [
+   -16.0,
+   -14.6,
+   5.6
+  ],
+  "crownSide": 2.8,
+  "lock": [
+   -13.1,
+   -11.5,
+   15.1
+  ],
+  "hem": [
+   16.0,
+   9.1,
+   19.0,
+   17.2
+  ],
+  "bangLeft": -1,
+  "bangRight": -4,
+  "bangOut": -3.6,
+  "hemSoft": 6,
+  "hemClump": 0.35,
+  "bangSoft": 5,
+  "bangClump": 0.4,
+  "bangPoint": 5,
+  "streakLong": 7,
+  "streakGather": 0.65,
+  "streakLift": 2.5,
+  "streakTurn": [
+   -0.4,
+   -11.0,
+   -2.5
+  ],
+  "fill": 0.6,
+  "clip": [
+   6.1,
+   -6.4,
+   -19.5
+  ],
+  "clipTurn": 12,
+  "clipSeat": 1,
+  "streakFrom": 0.3,
+  "streakTo": 6.6,
+  "streakLayer": 0.3,
+  "glint": 0.05,
+  "glintPower": 110,
+  "sheen": 0.27,
+  "sheenPower": 12,
+  "sparkle": 0.6,
+  "streaky": 0.55,
+  "soft": 0.22,
+  "warm": 0.4,
+  "body": 0.36,
+  "shade": 0.6,
+  "width": 0.145,
+  "streakTone": 0.4,
+  "streakRed": 0.55
+ },
+ "outline_mm": {
+  "before": {
+   "front": {
+    "crown": 8.4,
+    "outer edge": 8.3,
+    "hem": 9.5,
+    "fringe": 4.0,
+    "face edge": 4.6,
+    "streak place": 10.6,
+    "streak width": 7.0,
+    "clip": 10.5
+   },
+   "three-quarter": {
+    "crown": 8.8,
+    "outer edge": 11.7,
+    "hem": 5.7,
+    "fringe": 9.9,
+    "face edge": 4.7,
+    "streak place": 21.3,
+    "streak width": 4.1,
+    "clip": 14.9
+   },
+   "video": {
+    "outer edge": 9.7,
+    "hem": 9.3,
+    "fringe": 3.1,
+    "face edge": 4.1,
+    "streak place": 12.1,
+    "streak width": 5.7,
+    "clip": 12.3
+   },
+   "side": {
+    "crown": 11.3,
+    "outer edge": 10.1,
+    "hem": 11.9,
+    "fringe": 23.3,
+    "face edge": 10.4,
+    "streak place": 3.0,
+    "streak width": 3.5,
+    "clip": 29.0
+   }
+  },
+  "after": {
+   "front": {
+    "crown": 2.0,
+    "outer edge": 3.2,
+    "hem": 5.8,
+    "fringe": 3.5,
+    "face edge": 5.0,
+    "streak place": 2.7,
+    "streak width": 4.3,
+    "clip": 9.5
+   },
+   "three-quarter": {
+    "crown": 3.7,
+    "outer edge": 9.3,
+    "hem": 8.0,
+    "fringe": 8.6,
+    "face edge": 2.3,
+    "streak place": 15.4,
+    "streak width": 7.5,
+    "clip": 3.2
+   },
+   "video": {
+    "outer edge": 3.5,
+    "hem": 5.7,
+    "fringe": 3.3,
+    "face edge": 4.6,
+    "streak place": 3.0,
+    "streak width": 5.8,
+    "clip": 10.1
+   },
+   "side": {
+    "crown": 4.8,
+    "outer edge": 10.1,
+    "hem": 2.3,
+    "fringe": 21.0,
+    "face edge": 4.0,
+    "streak place": 0.5,
+    "streak width": 1.8,
+    "clip": 8.4
+   }
+  }
+ }
+}

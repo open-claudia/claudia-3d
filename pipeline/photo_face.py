@@ -15,9 +15,13 @@ from scipy.ndimage import distance_transform_edt
 
 PIPELINE = Path(__file__).resolve().parent
 ASSETS = PIPELINE.parent / "app" / "assets"
+TUNED = PIPELINE.parent / "scoring" / "tuned_skin.json"   # written by scoring/tune_skin.py
 ATLAS_SIZE = 1024
 BROAD_HUE = .5     # 0 keeps the photo's own broad tint, 1 the plain skin tone; always 1 at the outer cheeks
 SHADE_FLOOR = .6   # darkest broad shading kept, against the plain skin tone
+EVEN = .9          # how much of the portrait's remaining broad light to take out of the plain skin
+EVEN_CENTER = 0    # share of that on the front plane of the face, whose modelling carries her likeness
+EVEN_WIDTH = 14    # and how broad that is, in texels
 CHEEK_FLOOR = .97  # the same at the outer cheeks, which the side view shows in full light
 OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365,
         379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93,
@@ -139,7 +143,69 @@ def blurred(image, valid, sigma):
     return smooth / np.maximum(total, .01)[..., None], np.clip(total / .3, 0, 1)
 
 
-def bake(render_path, projection_path, output):
+def head_mesh():
+    """Rest positions, texture coordinates and triangles of the head, from the built model."""
+    arrays = json.loads((ASSETS / "claudia.json").read_text())["arrays"]
+    data = (ASSETS / "claudia.bin").read_bytes()
+    points, uv, faces = (np.frombuffer(data, kind, arrays[name][1], arrays[name][0]) for name, kind in
+                         (("h_skin.p", np.float32), ("h_skin.uv", np.float32), ("h_skin.i", np.uint32)))
+    return points.reshape(-1, 3), uv.reshape(-1, 2), faces.reshape(-1, 3)
+
+
+def rest_atlas():
+    """The rest-pose position of every head texel. Texels just off the charts take their nearest neighbour's."""
+    points, uv, faces = head_mesh()
+    uv = (uv * [1, -1] + [0, 1]) * ATLAS_SIZE - .5
+    atlas = np.full((ATLAS_SIZE, ATLAS_SIZE * 2, 3), np.nan, np.float32)
+    for face in faces:
+        pixels = triangle_pixels(uv[face], atlas.shape[:2])
+        if pixels is not None:
+            y, x, weights = pixels
+            atlas[y, x] = weights @ points[face]
+    near = distance_transform_edt(np.isnan(atlas[..., 0]), return_distances=False, return_indices=True)
+    return atlas[tuple(near)]
+
+
+def spread(points, centers, width):
+    """Smooth weights of the tuner's control points. They lie on one side of the head and mirror to the other,
+    and work in 3D, so the tone runs across the texture's seams without a step."""
+    folded = np.array(points, np.float32)
+    folded[:, 0] = np.abs(folded[:, 0])
+    distance = ((folded[:, None] - np.asarray(centers, np.float32)) ** 2).sum(axis=-1)
+    distance -= distance.min(axis=1, keepdims=True)
+    weights = np.exp(-distance / (2 * width ** 2))
+    return weights / weights.sum(axis=1, keepdims=True)
+
+
+def to_linear(rgb):
+    c = np.clip(np.asarray(rgb, np.float32) / 255, 0, 1)
+    return np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+
+
+def to_srgb(linear):
+    c = np.clip(linear, 0, 1)
+    return np.where(c <= .0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - .055) * 255
+
+
+def balance(rgb, atlas, tuned):
+    """Apply the tone fitted to the front, three-quarter and side photos. It only holds
+    broad colour, so freckles, pores, brows and lips keep their contrast."""
+    flat, out = atlas.reshape(-1, 3), np.empty((atlas.shape[0] * atlas.shape[1], 3), np.float32)
+    gains = np.asarray(tuned["gain"], np.float32)
+    for start in range(0, len(flat), 65536):
+        part = slice(start, start + 65536)
+        out[part] = np.exp(spread(flat[part], tuned["centers"], tuned["width"]) @ gains)
+    return to_srgb(to_linear(rgb) * out.reshape(rgb.shape))
+
+
+def save(rgb, output):
+    rgb = np.rint(np.clip(rgb, 0, 255)).astype(np.uint8)
+    if not cv2.imwrite(str(output), cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)):
+        raise OSError(f"Cannot save {output}")
+
+
+def bake(render_path, projection_path, output, tuned=None):
+    """Returns the untuned layer, which the skin tuner starts from."""
     reference = read_rgb(PIPELINE / "crop_front.png")
     render = read_rgb(render_path)
     mesh = json.loads(projection_path.read_text())
@@ -207,15 +273,17 @@ def bake(render_path, projection_path, output):
     cover = 1 - (1 - opacity) * (1 - repair)
     share = (opacity / np.maximum(cover, 1e-4))[..., None]
     rgb = np.clip(layered * share + repaired * (1 - share), 0, 255)
-    alpha = np.rint(cover * 255).astype(np.uint8)
-    distance, nearest = distance_transform_edt(alpha == 0, return_indices=True)
-    padding = (alpha == 0) & (distance <= 8)
-    rgb[padding] = rgb[tuple(nearest[:, padding])]
-    rgb[distance > 8] = 0
-    rgba = np.dstack((np.rint(rgb).astype(np.uint8), alpha))
-    if not cv2.imwrite(str(output), cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGRA)):
-        raise OSError(f"Cannot save {output}")
-    print(f"Saved {output} with {np.count_nonzero(alpha):,} photo texels")
+    # Cover the whole head rather than fading out to the painted skin in the page: the fade ran down
+    # the cheek and jaw, where the two tones met in plain view from three-quarters and the side.
+    whole = to_srgb(to_linear(rgb) * cover[..., None] + to_linear(skin) * (1 - cover[..., None]))
+    # What is left of the portrait's own light, mostly the shade on its outer cheeks, is broad
+    # and belongs to the front view alone. Take it out; the tuner puts back what every view shares.
+    broad, known = blurred(whole, painted, EVEN_WIDTH)
+    whole *= (tone / np.maximum(broad, 1)) ** (EVEN * (EVEN_CENTER + (1 - EVEN_CENTER) * cheeks) * clean * known)[..., None]
+    if tuned:
+        save(balance(whole, rest_atlas(), tuned), output)
+        print(f"Saved {output}")
+    return whole
 
 
 if __name__ == "__main__":
@@ -223,8 +291,9 @@ if __name__ == "__main__":
     parser.add_argument("render", type=Path, help="Baseline image from tests/render.mjs")
     parser.add_argument("projection", type=Path, help="JSON from --face-projection")
     parser.add_argument("--output", type=Path, default=ASSETS / "photo-face.png")
+    parser.add_argument("--tuned", type=Path, default=TUNED, help="Skin tone from scoring/tune_skin.py")
     args = parser.parse_args()
-    bake(args.render, args.projection, args.output)
+    bake(args.render, args.projection, args.output, json.loads(args.tuned.read_text()))
 
 
 

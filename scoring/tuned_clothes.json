@@ -1,0 +1,43 @@
+{
+ "geometry": {
+  "neck_rx": 0.07118,
+  "neck_ry": 0.07248,
+  "neck_yc": 1.50759,
+  "neck_back_ry": 0.06,
+  "neck_p": 2.01724,
+  "arm_cx": 0.19227,
+  "arm_rx": 0.08973,
+  "arm_ry": 0.14175,
+  "arm_y": 1.42215,
+  "arm_p": 3.41717,
+  "tank_hem": 1.18548,
+  "tank_ease": 0.00285,
+  "waist_side": 1.1371,
+  "waist_dip": 0.05176,
+  "leg_in": 0.85311,
+  "leg_rise": 0.02784,
+  "sock_top": 0.268,
+  "bind_w": 0.0135
+ },
+ "material": {
+  "rib_pitch": 0.00297,
+  "rib_shade": 0.25,
+  "rib_depth": 0.00011,
+  "top": 14871285,
+  "pants": 2302755,
+  "shoes": 15000540,
+  "sock": 15527664
+ },
+ "fit": {
+  "tank": [
+   1.1582,
+   0.6644,
+   141
+  ],
+  "shorts": [
+   0.1869,
+   0.1682,
+   46
+  ]
+ }
+}

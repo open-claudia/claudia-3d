@@ -28,6 +28,18 @@ SFace similarity to the photo, 0.363 or more counts as the same person. This is 
 - Two ArcFace models gave about 0.19 for the current version, against 0.49 to 0.62 for the other sheet photos. They aren't included here (435 MB).
 - Scores move by about 0.01 with image size.
 
+## Outfit
+Matched to the reference sheet: ribbed white crop tank, black high-waisted shorts, ribbed crew socks, off-white platform sneakers. The coat is unchanged.
+- `scoring/tune_clothes.py` fits the cut to the photos and scores it; sizes and colours are in `scoring/tuned_clothes.json`. Run `./build.sh` after changing either.
+- Overlap with the photo's outline: tank 0.87 in the portrait (was 0.70) and 0.77 full front (was 0.57), shorts 0.83 (was 0.57).
+- Her torso is a little shorter against her hips than in the photo, so the tank is about 5% short of the photo's share of the outfit from the front.
+
+## Skin tone with ?photoFace
+The photo layer used to stop halfway across the cheek, darker than the skin around it. It now covers the whole head, with one smooth tone fitted by `scoring/tune_skin.py` to the front, three-quarter and side photos (`scoring/tuned_skin.json`).
+- Skin darkens as it turns away from the viewer, like under the photographer's flash (`PHOTO_SKIN_DEFAULTS.falloff`). The front plane of the face is left out: darkening it cost 0.05 of likeness.
+- Side jaw colour error 13.3 to 4.7, three-quarter jaw 8.0 to 3.1 (CIEDE2000). Front SFace 0.725 to 0.731.
+- The texture's brightening is capped: past about 2 its red clips and the neck turned yellow.
+
 ## Known gaps
 - Mouth shape is slightly worse than in the first version. Eyelids and face depth need work; the sheet's angled photos (`crop_q1` to `crop_q3`) can guide depth.
 - Lashes are less full than hers, the lower hair is darker, the hair outline is neater, and the coat fabric is smooth.

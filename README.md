@@ -46,6 +46,10 @@ To refit her side view to the profile portrait on the sheet, then rebuild the ov
 
     .venv/bin/python scoring/tune_profile.py --apply
 
+To refit her skin tone to the front, three-quarter and side photos together:
+
+    .venv/bin/python scoring/tune_skin.py --apply
+
 ## Credits
 
 Character: Claudia by anabology, claudia.gallery. A fan work, not affiliated with Anthropic. Face rig: ICT-FaceKit, MIT licence, © 2020 USC Institute for Creative Technologies. Body: MakeHuman, CC0. Motion: mocap.cs.cmu.edu. three.js: MIT. Face models: YuNet and SFace from OpenCV Zoo, and MediaPipe Face Landmarker.

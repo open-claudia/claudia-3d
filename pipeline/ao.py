@@ -21,6 +21,6 @@ def _bake():
             for _ in range(4):q=.4*q+.6*(np.bincount(e_[:,0],q[e_[:,1]],len(v_))+np.bincount(e_[:,1],q[e_[:,0]],len(v_)))/np.maximum(dg,1)
             if k=='coat':   # the coat is dark right beside the lapel that lies on it
                 Le=np.concatenate(LAPEL);m_=np.arange(len(v_))<len(CV);dd_=cKDTree(Le).query(v_)[0];q=np.where(m_,q*(.30+.70*np.clip(dd_/.012,0,1)),q)
-            print('ao',k,np.percentile(q,[2,25,50,75,98]).round(2));put(k+'.ao',np.round(np.clip(q,.22 if k=='top' else 0,1)*255),'uint8')
+            print('ao',k,np.percentile(q,[2,25,50,75,98]).round(2));put(k+'.ao',np.round(np.clip(q,.45 if k=='top' else 0,1)*255),'uint8')
     
 _bake()

@@ -35,7 +35,7 @@ export const LIGHTS = {
   stage: { name: 'Stage', paper: 0x1c1b20, key: [0xffe3cf, 2.9, 1.3, 1.5, 1.6], fill: [0x6f8dff, .55, -2, .2, 1], rim: [0xff8a55, 3.6, -1.6, 1.0, -1.7], amb: .16, env: .16 },
 };
 export const claudia = new Claudia(renderer);
-const total = 11631680; let got = 0;
+const total = 15884696; let got = 0;
 await claudia.load('assets/', n => {
   got += n; $('waitBar').style.width = Math.min(100, got / total * 100) + '%';
   $('waitText').textContent = got < total ? `Loading her, ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB` : 'Putting her together';

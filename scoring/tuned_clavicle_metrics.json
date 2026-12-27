@@ -1,0 +1,132 @@
+{
+  "photoFace": {
+    "front": {
+      "before": {
+        "ridge_error_px": 53.06,
+        "ridge_error_mm": 21.23,
+        "ridge_angle_left_deg": 1.1,
+        "ridge_angle_right_deg": 0.0,
+        "photo_ridge_angle_left_deg": 5.4,
+        "photo_ridge_angle_right_deg": -13.8,
+        "ridge_contrast": 1.95,
+        "photo_ridge_contrast": 3.89,
+        "notch_offset_px": [
+          13.0,
+          -39.0
+        ],
+        "notch_error_mm": 16.44,
+        "notch_depth": 2.52,
+        "photo_notch_depth": 2.46,
+        "symmetry_px": 4.83,
+        "photo_symmetry_px": 9.15
+      },
+      "after": {
+        "ridge_error_px": 3.07,
+        "ridge_error_mm": 1.23,
+        "ridge_angle_left_deg": 1.1,
+        "ridge_angle_right_deg": -7.5,
+        "photo_ridge_angle_left_deg": 5.4,
+        "photo_ridge_angle_right_deg": -13.8,
+        "ridge_contrast": 2.42,
+        "photo_ridge_contrast": 3.89,
+        "notch_offset_px": [
+          13.0,
+          19.0
+        ],
+        "notch_error_mm": 9.21,
+        "notch_depth": 3.33,
+        "photo_notch_depth": 2.46,
+        "symmetry_px": 9.41,
+        "photo_symmetry_px": 9.15
+      }
+    },
+    "three_quarter": {
+      "before": {
+        "shadow_error_px": 5.08,
+        "shadow_error_mm": 4.32,
+        "shadow_angle_deg": 2.8,
+        "photo_shadow_angle_deg": 12.9,
+        "shadow_contrast": 2.03,
+        "photo_shadow_contrast": 7.52
+      },
+      "after": {
+        "shadow_error_px": 32.48,
+        "shadow_error_mm": 27.6,
+        "shadow_angle_deg": 0.0,
+        "photo_shadow_angle_deg": 12.9,
+        "shadow_contrast": 2.43,
+        "photo_shadow_contrast": 7.52
+      }
+    }
+  },
+  "normal": {
+    "front": {
+      "before": {
+        "ridge_error_px": 46.09,
+        "ridge_error_mm": 18.44,
+        "ridge_angle_left_deg": 9.6,
+        "ridge_angle_right_deg": -13.8,
+        "photo_ridge_angle_left_deg": 5.4,
+        "photo_ridge_angle_right_deg": -13.8,
+        "ridge_contrast": 5.23,
+        "photo_ridge_contrast": 3.89,
+        "notch_offset_px": [
+          13.0,
+          -21.0
+        ],
+        "notch_error_mm": 9.88,
+        "notch_depth": 3.23,
+        "photo_notch_depth": 2.46,
+        "symmetry_px": 9.11,
+        "photo_symmetry_px": 9.15
+      },
+      "after": {
+        "ridge_error_px": 6.35,
+        "ridge_error_mm": 2.54,
+        "ridge_angle_left_deg": 1.1,
+        "ridge_angle_right_deg": 10.7,
+        "photo_ridge_angle_left_deg": 5.4,
+        "photo_ridge_angle_right_deg": -13.8,
+        "ridge_contrast": 3.9,
+        "photo_ridge_contrast": 3.89,
+        "notch_offset_px": [
+          6.0,
+          1.0
+        ],
+        "notch_error_mm": 2.43,
+        "notch_depth": 2.51,
+        "photo_notch_depth": 2.46,
+        "symmetry_px": 6.3,
+        "photo_symmetry_px": 9.15
+      }
+    },
+    "three_quarter": {
+      "before": {
+        "shadow_error_px": 6.38,
+        "shadow_error_mm": 5.42,
+        "shadow_angle_deg": 13.5,
+        "photo_shadow_angle_deg": 12.9,
+        "shadow_contrast": 1.97,
+        "photo_shadow_contrast": 7.52
+      },
+      "after": {
+        "shadow_error_px": 9.81,
+        "shadow_error_mm": 8.34,
+        "shadow_angle_deg": 14.2,
+        "photo_shadow_angle_deg": 12.9,
+        "shadow_contrast": 2.85,
+        "photo_shadow_contrast": 7.52
+      }
+    }
+  },
+  "render_status": {
+    "photoFace": {
+      "errors": [],
+      "outside": []
+    },
+    "normal": {
+      "errors": [],
+      "outside": []
+    }
+  }
+}
