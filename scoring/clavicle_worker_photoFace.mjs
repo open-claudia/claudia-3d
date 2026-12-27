@@ -4,6 +4,8 @@
 //   render {cam, zoom, out}       900 x 1123 picture from that camera, with the sheet tile at the top left. cam 'front' is the front portrait's own.
 //   face   {file}                 swap the photo-face texture
 //   tone   {body, lid, falloff}   the values of PHOTO_SKIN_DEFAULTS in app/claudia.js
+//   head   {ids, xyz}             move points of the built head, before the page fits its profile; the rest stay as built
+//   posed  {}                     where the head skin is now, in the world
 // Other cams are {yaw, pitch, roll, scale, x, y}, as in profile_render_worker.mjs.
 import { chromium } from '../tests/node_modules/playwright-core/index.mjs';
 import fs from 'node:fs';
@@ -16,6 +18,11 @@ const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePat
 const page = await browser.newPage({ viewport: { width: 900, height: 1123 } }), errors = [], outside = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.route('**/*', r => { const u = r.request().url(); if (u.startsWith(home) || /^(data|blob):/.test(u)) return r.continue(); outside.push(u); return r.abort(); });
+if (process.env.CLAVICLE_SET) await page.route('**/claudia.js', async r => {
+  const js = await (await r.fetch()).text(), set = 'Object.assign(CLAVICLE, ' + process.env.CLAVICLE_SET + ');\nfunction shapeClavicle(';
+  if (!js.includes('function shapeClavicle(')) throw new Error('shapeClavicle not found');
+  await r.fulfill({ contentType: 'text/javascript', body: js.replace('function shapeClavicle(', set) });
+});
 await page.goto(home + '/index.html?test=1&photoFace');
 await page.waitForFunction('window.READY', null, { timeout: 60000 });
 await page.evaluate('SHOT().then(()=>{compare(true);run(1.5)})');
@@ -48,6 +55,13 @@ await page.evaluate(() => {
     },
     async render({ cam, zoom = 1 }) { aimAt(cam, zoom); const { shot } = await import('./shot.js'); return shot(THREE, renderer, () => renderer.render(scene, camera), W, H, .97); },
     async face({ url }) { const i = new Image(); i.src = url; await i.decode(); C.maps.face.image = i; C.maps.face.needsUpdate = true; },
+    head({ ids, xyz }) {
+      const base = new Float32Array(C.man.nHead * 3);
+      for (const { src, name } of C.faceMeshes) { const p = C.arr(name + '.p'); src.forEach((v, i) => base.set(p.subarray(i * 3, i * 3 + 3), v * 3)); }
+      ids.forEach((v, i) => base.set(xyz.slice(i * 3, i * 3 + 3), v * 3));
+      C.fitPhotoProfile(base); C.fitted = base; C.setProfileParams();
+    },
+    posed() { const mesh = C.parts.h_skin, n = mesh.geometry.attributes.position.count, out = [], v = new THREE.Vector3(); mesh.updateMatrixWorld(true); for (let i = 0; i < n; i++) out.push(...mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).toArray()); return out; },
     tone(values) { for (const k in values) C.skinTone[k].value.set(...values[k]); },
   };
 });

@@ -2,120 +2,120 @@
   "photoFace": {
     "front": {
       "before": {
-        "ridge_error_px": 53.06,
-        "ridge_error_mm": 21.23,
-        "ridge_angle_left_deg": 1.1,
-        "ridge_angle_right_deg": 0.0,
+        "ridge_error_px": 53.31,
+        "ridge_error_mm": 21.32,
+        "ridge_angle_left_deg": 0.0,
+        "ridge_angle_right_deg": -1.1,
         "photo_ridge_angle_left_deg": 5.4,
         "photo_ridge_angle_right_deg": -13.8,
-        "ridge_contrast": 1.95,
+        "ridge_contrast": 1.86,
         "photo_ridge_contrast": 3.89,
         "notch_offset_px": [
           13.0,
-          -39.0
+          -41.0
         ],
-        "notch_error_mm": 16.44,
-        "notch_depth": 2.52,
+        "notch_error_mm": 17.2,
+        "notch_depth": 2.37,
         "photo_notch_depth": 2.46,
-        "symmetry_px": 4.83,
+        "symmetry_px": 4.69,
         "photo_symmetry_px": 9.15
       },
       "after": {
-        "ridge_error_px": 3.07,
-        "ridge_error_mm": 1.23,
-        "ridge_angle_left_deg": 1.1,
-        "ridge_angle_right_deg": -7.5,
+        "ridge_error_px": 2.99,
+        "ridge_error_mm": 1.2,
+        "ridge_angle_left_deg": 0.0,
+        "ridge_angle_right_deg": -9.6,
         "photo_ridge_angle_left_deg": 5.4,
         "photo_ridge_angle_right_deg": -13.8,
-        "ridge_contrast": 2.42,
+        "ridge_contrast": 2.37,
         "photo_ridge_contrast": 3.89,
         "notch_offset_px": [
           13.0,
-          19.0
+          18.0
         ],
-        "notch_error_mm": 9.21,
-        "notch_depth": 3.33,
+        "notch_error_mm": 8.88,
+        "notch_depth": 2.99,
         "photo_notch_depth": 2.46,
-        "symmetry_px": 9.41,
+        "symmetry_px": 9.61,
         "photo_symmetry_px": 9.15
       }
     },
     "three_quarter": {
       "before": {
-        "shadow_error_px": 5.08,
-        "shadow_error_mm": 4.32,
-        "shadow_angle_deg": 2.8,
-        "photo_shadow_angle_deg": 12.9,
-        "shadow_contrast": 2.03,
-        "photo_shadow_contrast": 7.52
+        "shadow_found": false,
+        "shadow_error_px": null,
+        "shadow_error_mm": null,
+        "shadow_contrast": 0.93,
+        "photo_shadow_contrast": 7.46,
+        "groove_offset_mm": null
       },
       "after": {
-        "shadow_error_px": 32.48,
-        "shadow_error_mm": 27.6,
-        "shadow_angle_deg": 0.0,
-        "photo_shadow_angle_deg": 12.9,
-        "shadow_contrast": 2.43,
-        "photo_shadow_contrast": 7.52
+        "shadow_found": false,
+        "shadow_error_px": null,
+        "shadow_error_mm": null,
+        "shadow_contrast": 1.39,
+        "photo_shadow_contrast": 7.46,
+        "groove_offset_mm": 2.65
       }
     }
   },
   "normal": {
     "front": {
       "before": {
-        "ridge_error_px": 46.09,
-        "ridge_error_mm": 18.44,
+        "ridge_error_px": 38.81,
+        "ridge_error_mm": 15.53,
         "ridge_angle_left_deg": 9.6,
-        "ridge_angle_right_deg": -13.8,
+        "ridge_angle_right_deg": -14.8,
         "photo_ridge_angle_left_deg": 5.4,
         "photo_ridge_angle_right_deg": -13.8,
-        "ridge_contrast": 5.23,
+        "ridge_contrast": 5.22,
         "photo_ridge_contrast": 3.89,
         "notch_offset_px": [
           13.0,
-          -21.0
+          -14.0
         ],
-        "notch_error_mm": 9.88,
-        "notch_depth": 3.23,
+        "notch_error_mm": 7.64,
+        "notch_depth": 3.06,
         "photo_notch_depth": 2.46,
-        "symmetry_px": 9.11,
+        "symmetry_px": 9.85,
         "photo_symmetry_px": 9.15
       },
       "after": {
-        "ridge_error_px": 6.35,
-        "ridge_error_mm": 2.54,
+        "ridge_error_px": 6.92,
+        "ridge_error_mm": 2.77,
         "ridge_angle_left_deg": 1.1,
-        "ridge_angle_right_deg": 10.7,
+        "ridge_angle_right_deg": 8.6,
         "photo_ridge_angle_left_deg": 5.4,
         "photo_ridge_angle_right_deg": -13.8,
-        "ridge_contrast": 3.9,
+        "ridge_contrast": 3.54,
         "photo_ridge_contrast": 3.89,
         "notch_offset_px": [
-          6.0,
-          1.0
+          9.0,
+          -1.0
         ],
-        "notch_error_mm": 2.43,
-        "notch_depth": 2.51,
+        "notch_error_mm": 3.62,
+        "notch_depth": 2.55,
         "photo_notch_depth": 2.46,
-        "symmetry_px": 6.3,
+        "symmetry_px": 4.06,
         "photo_symmetry_px": 9.15
       }
     },
     "three_quarter": {
       "before": {
-        "shadow_error_px": 6.38,
-        "shadow_error_mm": 5.42,
-        "shadow_angle_deg": 13.5,
-        "photo_shadow_angle_deg": 12.9,
-        "shadow_contrast": 1.97,
-        "photo_shadow_contrast": 7.52
+        "shadow_found": false,
+        "shadow_error_px": null,
+        "shadow_error_mm": null,
+        "shadow_contrast": 1.52,
+        "photo_shadow_contrast": 7.46,
+        "groove_offset_mm": null
       },
       "after": {
-        "shadow_error_px": 9.81,
-        "shadow_error_mm": 8.34,
-        "shadow_angle_deg": 14.2,
-        "photo_shadow_angle_deg": 12.9,
-        "shadow_contrast": 2.85,
-        "photo_shadow_contrast": 7.52
+        "shadow_found": true,
+        "shadow_error_px": 9.58,
+        "shadow_error_mm": 8.14,
+        "shadow_contrast": 5.16,
+        "photo_shadow_contrast": 7.46,
+        "groove_offset_mm": 12.3
       }
     }
   },
