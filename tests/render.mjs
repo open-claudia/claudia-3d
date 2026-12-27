@@ -8,7 +8,7 @@ page.on('pageerror', e => errors.push(e.message));
 await page.route('**/*', r => { const u = r.request().url(); if (u.startsWith(home) || /^(data|blob):/.test(u)) return r.continue(); outside.push(u); return r.abort(); });
 const photoFace = process.argv.includes('--photo-face');
 const projection = process.argv.find(a => a.startsWith('--face-projection='))?.slice('--face-projection='.length);
-await page.goto(`${home}/index.html?test=1.8${photoFace ? '&photoFace' : ''}`);
+await page.goto(`${home}/index.html?test=1.8${photoFace ? '&photoFace' : '&photoFace=0'}`);
 await page.waitForFunction('window.READY', null, { timeout: 60000 });
 await page.evaluate("SHOT().then(()=>{compare(true);run(.6)})");
 const picture = await page.evaluate(() => window.SHOT());

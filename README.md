@@ -48,6 +48,10 @@ To refit her side view to the profile portrait on the sheet, then rebuild the ov
 
     .venv/bin/python scoring/tune_profile.py --apply
 
+To refit how far her eye sockets and temples wrap round her head, then build it in:
+
+    .venv/bin/python scoring/tune_midface.py && ./build.sh
+
 To refit her skin tone to the front, three-quarter and side photos together:
 
     .venv/bin/python scoring/tune_skin.py --apply
