@@ -120,7 +120,7 @@ For a new sheet, refit the cameras (`--refit-camera` where the tuner has it) bef
 | Profile outline trace | Profile camera | Cyan = portrait outline, red = model outline (the script's legend) | `renders/profile-side-by-side.png`, `renders/profile-outline.png` |
 | Hair outline overlay, before and after, four views | Eyes (`eye_align`) | Green = photo hair outline, red = model | `renders/hair-outline-overlay.png` |
 | Side-view eye, cornea-aligned | Cornea / eye centre | Reference vs model | Made for the side-eye review (see 4.2) |
-| Clavicle trace on an iris-aligned front crop | Iris centres (similarity transform) | Traced ridge, hollow and neckline curves drawn on photo, before and after | `/Users/arsen/.cache/claudia-clavicle/trace_try*.png` |
+| Clavicle trace on an iris-aligned front crop | Iris centres (similarity transform) | Collarbone ridge, notch and three-quarter crease drawn on photo, before and after | `renders/clavicle-outline-overlay.png` |
 | Three-view reference vs 3D | Per-view camera | Side by side | `renders/ref-vs-3d-3view.png`, `renders/skin-after-3view.png` |
 
 ### 3.2 How to build an eye-aligned pixel-grid overlay
@@ -291,24 +291,34 @@ Options: `--rounds` (default 2), `--out`, `--start`, `--report` (default `render
 
 1. Renders front and three-quarter views in both modes. It writes `scoring/clavicle_worker_photoFace.mjs` and `clavicle_worker_normal.mjs` from the skin worker.
 2. Aligns each render to its photo by the iris centres.
-3. Front: traces each collarbone's highlight ridge and finds the suprasternal notch. Three-quarter: traces the near shadow line above the neckline.
+3. Front: traces each collarbone's highlight ridge and finds the suprasternal notch. Three-quarter: traces the crease under the near collarbone, over skin only so the white tank can't pull the trace to the neckline. A model crease with under half the photo's contrast counts as not found and gets no error. It also projects the sculpted groove, a check that doesn't depend on shading.
 4. Writes `scoring/tuned_clavicle_metrics.json`, `renders/clavicle-after-comparison.png` and `renders/clavicle-outline-overlay.png`.
 
-The script reads its "before" renders from, and writes its "after" renders to, `/Users/arsen/.cache/claudia-clavicle/`. Change `CACHE` to run it elsewhere.
+"Before" is the same page with `CLAVICLE` off. Renders go to `$CLAVICLE_CACHE`, default `~/.cache/claudia-clavicle/`. Standard mode needs `?photoFace=0`, because `?photoFace` is on by default.
 
-**Results** (from `tuned_clavicle_metrics.json`, before → after):
+**Results** (from `tuned_clavicle_metrics.json`, before → after, measured after the midface wrap in #10):
 
 | Front view | `?photoFace` | Standard |
 |---|---|---|
-| Ridge error | 21.23 → 1.23 mm | 18.44 → 2.54 mm |
-| Notch error | 16.44 → 9.21 mm | 9.88 → 2.43 mm |
-| Ridge contrast (photo 3.89) | 1.95 → 2.42 | 5.23 → 3.90 |
-| Notch depth (photo 2.46) | 2.52 → 3.33 | 3.23 → 2.51 |
+| Ridge error | 21.32 → 1.20 mm | 15.53 → 2.77 mm |
+| Notch error | 17.20 → 8.88 mm | 7.64 → 3.62 mm |
+| Ridge contrast (photo 3.89) | 1.86 → 2.37 | 5.22 → 3.54 |
+| Notch depth (photo 2.46) | 2.37 → 2.99 | 3.06 → 2.55 |
+
+| Three-quarter view | `?photoFace` | Standard |
+|---|---|---|
+| Crease contrast (photo 7.46) | 0.93 → 1.39 | 1.52 → 5.16 |
+| Crease error | not found → not found | not found → 8.14 mm |
+| Groove below the photo's crease | 2.7 mm | 12.3 mm |
 
 **Known gaps:**
 
-- The three-quarter shadow error got **worse**: 4.32 → 27.6 mm in `?photoFace`, 5.42 → 8.34 mm in standard. In the `?photoFace` overlay the "after" trace sits well above the photo's line, apparently on a different feature, so that number may be a tracing failure. It has not been confirmed either way.
-- In `?photoFace`, ridge contrast is still well below the photo, and the notch is off by 9 mm and deeper than the photo's.
+- The earlier "worse" three-quarter shadow errors (4.32 → 27.6 and 5.42 → 8.34 mm) were tracing failures (issue #8): the photo trace followed the tank neckline, and "standard" was rendering `?photoFace`.
+- `?photoFace` shows no crease under the near collarbone in three-quarter, with or without the sculpt.
+- Standard's crease sits low in three-quarter. Raising `yc` by 4 mm cut that error from 8.1 to 3.9 mm, but raised the front ridge error from 1.20 to 6.21 mm in `?photoFace` and 2.77 to 4.39 mm in standard, so `CLAVICLE` is unchanged.
+- Three-quarter numbers are only good to a few mm. Iris alignment has a long lever here: the standard error went from 4.3 to 8.1 mm after #10 although the body didn't change. It also moves with the trace box (6.6 to 10.4 mm), which covers only 19 photo pixels.
+- In `?photoFace`, ridge contrast is still well below the photo, and the notch is off by 9 mm.
+- Standard shows pale lace-like patches on the lower neck, with the sculpt on or off.
 - No tank-neckline clipping figure is recorded. Clearance rests on the mask above.
 
 **Gotchas:**
@@ -316,10 +326,6 @@ The script reads its "before" renders from, and writes its "after" renders to, `
 - Keep the ridge inside the open neckline.
 - Check normal mode as well as `?photoFace`, because `fitNeck` shapes the collar differently in each mode.
 - During a rebuild the asset can be briefly incomplete, so the page may show a missing body until the build finishes.
-- Known gap, three-quarter (issue #8): the old "worse" shadow errors (4.32 → 27.6 and 5.42 → 8.34 mm) were tracing failures. The photo trace followed the tank neckline, and "standard" was rendering `?photoFace`. Fixed in `scoring/tune_clavicle.py`, which now needs `?photoFace=0` for standard and renders its own before (`CLAVICLE` off) into `$CLAVICLE_CACHE`, default `~/.cache/claudia-clavicle`.
-- Known gap, `?photoFace`: the model shows no crease under the near collarbone in three-quarter (contrast 1.4, photo 7.5), so there is no error to report. The sculpted groove projects within 1.3 mm of the photo's crease.
-- Known gap, standard: the crease is found (4.9 contrast, 4.3 mm error; 2.6 to 6.6 mm as the trace box moves), but the sculpted groove projects 8.7 mm low. Raising `yc` by 4 mm took the `?photoFace` front ridge error from 1.24 to 7.07 mm, so `CLAVICLE` is unchanged.
-- Known gap, standard: pale lace-like patches show on the lower neck, with the sculpt on or off.
 
 ### Stage 4: clothes tuning
 
@@ -643,7 +649,7 @@ Run these in the live repository after merging, and only when no other build is 
 |---|---|---|---|---|
 | Profile and face geometry | `.venv/bin/python scoring/tune_profile.py [--apply] [--refit-camera]` | `scoring/profile_render_worker.mjs` | `PHOTO_PROFILE_DEFAULTS`, `setProfileParams()` | Outline error 0.55 → 0.25 px, worst 2.43 → 1.29 px |
 | Eyes | `.venv/bin/python scoring/tune_eyes.py [--rounds N] [--start f] [--apply]` | `scoring/eye_render_worker.mjs` | `PHOTO_EYE_DEFAULTS`, `setEyeParams()` | Loss 14.71 → 11.41; SFace 0.699 → 0.734; iris centre 2.35 → 0.99 px |
-| Clavicle | `.venv/bin/python scoring/tune_clavicle.py [--no-render]` (measures only) | `scoring/clavicle_worker_photoFace.mjs`, `clavicle_worker_normal.mjs` | `CLAVICLE` in `app/claudia.js` | Front ridge error 21.23 → 1.23 mm (`?photoFace`), 18.44 → 2.54 mm (standard) |
+| Clavicle | `.venv/bin/python scoring/tune_clavicle.py [--no-render]` (measures only) | `scoring/clavicle_worker_photoFace.mjs`, `clavicle_worker_normal.mjs` | `CLAVICLE` in `app/claudia.js` | Front ridge error 21.32 → 1.20 mm (`?photoFace`), 15.53 → 2.77 mm (standard) |
 | Clothes | `.venv/bin/python scoring/tune_clothes.py fit \| measure \| picture`, then `./build.sh` | `scoring/clothes_render_worker.mjs` | `scoring/tuned_clothes.json` → `pipeline/clothes.py` | Portrait IoU 0.70 → 0.87; front tank 0.57 → 0.77; shorts 0.57 → 0.83 |
 | Hair | `.venv/bin/python scoring/tune_hair.py [--shape] [--look] [--apply] [--refit-camera]` | `scoring/hair_render_worker.mjs` | `PHOTO_HAIR_DEFAULTS`, `setHairParams()`, `placeClip()` | Front crown 8.4 → 2.0 mm; side hem 11.9 → 2.3 mm; side clip 29.0 → 8.4 mm |
 | Skin | `.venv/bin/python scoring/tune_skin.py [--apply] [--refit-camera] [--rounds N]` | `scoring/skin_render_worker.mjs` | `scoring/tuned_skin.json` → `pipeline/photo_face.py`; `PHOTO_SKIN_DEFAULTS` | Side jaw ΔE 13.3 → 4.7; three-quarter jaw 8.0 → 3.1; front SFace 0.725 → 0.731 |
