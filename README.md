@@ -52,15 +52,27 @@ To refit her skin tone to the front, three-quarter and side photos together:
 
 ## Related projects & resources
 
+### 3D characters & avatars
 - **[andrewtdiz/anime-pilot](https://github.com/andrewtdiz/anime-pilot)** ([Clay Engine](https://clayengine.com/) · [@andrew_dizenzo](https://x.com/andrew_dizenzo/status/2136654728155296006) · [@cfenghub](https://x.com/cfenghub/status/2136767129508827569)) — Pure-code procedural 3D anime character built with Three.js, GLSL, and Python from four-view sheets with no external 3D models or image textures (shader-computed animated eyes and `.glb` export).
 - **[Digital Avatar Lina](https://lina.9songstudio.com/)** ([@Michaelzsguo](https://x.com/Michaelzsguo/status/2137008355772157997) · [3D graphics breakdown](https://x.com/Michaelzsguo/status/2136301930636861575)) — Real-time WebGL 2 avatar using Gaussian splatting (~238k Gaussians pinned to a 37k-vertex GNM parametric mesh), 383 blendshapes, ray-traced refractive eyes, monocular depth ray-marching backgrounds, IK/motion retargeting, and strand hair physics running client-side at 24 fps.
 - **[Diffusion-to-3D extraction](https://x.com/anabology/status/2136708311474995482)** ([@anabology](https://x.com/anabology/status/2136680419378577463)) — Extracting 3D character models directly from diffusion video models into Blender using 3D-scanner-like techniques.
-- **Human motion, pose & animation** (via [@AKhomssi](https://x.com/AKhomssi/status/2136850020859080941)):
-  - [Motion Diffusion Model](https://github.com/GuyTevet/motion-diffusion-model) — Text-to-human-motion diffusion
-  - [HumanML3D](https://github.com/EricGuo5513/HumanML3D) — 3D human motion-language dataset
-  - [MMPose](https://github.com/open-mmlab/mmpose) — Open-source pose estimation toolbox
-  - [MediaPipe](https://github.com/google-ai-edge/mediapipe) — Cross-platform face, hand, and pose tracking
-  - [WHAM](https://github.com/yohanshin/WHAM) — 3D human motion and reconstruction from monocular video
+- **[LivePortrait](https://github.com/KlingAIResearch/LivePortrait)** — Portrait animation from a single photo.
+- **[UniRig](https://github.com/VAST-AI-Research/UniRig)** — Automatic rigging/skeletons for 3D characters.
+
+### Human motion, pose & animation
+*(curated via [@AKhomssi](https://x.com/AKhomssi/status/2136850020859080941))*
+- **[Motion Diffusion Model](https://github.com/GuyTevet/motion-diffusion-model)** — Text-to-human-motion diffusion.
+- **[HumanML3D](https://github.com/EricGuo5513/HumanML3D)** — 3D human motion-language dataset.
+- **[MMPose](https://github.com/open-mmlab/mmpose)** — Open-source pose estimation toolbox.
+- **[MediaPipe](https://github.com/google-ai-edge/mediapipe)** — Cross-platform face, hand, and pose tracking.
+- **[WHAM](https://github.com/yohanshin/WHAM)** — 3D human motion and reconstruction from monocular video.
+
+### 3D generation, scanning & Blender/agent pipelines
+*(curated via [@0xrivvian](https://x.com/0xrivvian/status/2136786739062587523) and [@Gyome1_](https://x.com/Gyome1_/status/2136790247472078857))*
+- **Blender & agent skills:** [MCP for Blender](https://github.com/ahujasid/mcp-for-blender), [Blender Skills](https://github.com/EL4CTEO/blender-skills), [Shader Skills](https://github.com/gokayfem/shader-skills), [Blender Anything](https://github.com/TiElixir/blender-anything), [BlenderGIS](https://github.com/domlysz/BlenderGIS), [Molecular Nodes](https://github.com/BradyAJohnston/MolecularNodes)
+- **Single-image to 3D:** [TRELLIS.2](https://github.com/microsoft/TRELLIS.2), [Hunyuan3D-2](https://github.com/Tencent-Hunyuan/Hunyuan3D-2), [TripoSR](https://github.com/VAST-AI-Research/TripoSR), [SAM 3D Objects](https://github.com/facebookresearch/sam-3d-objects)
+- **Gaussian splatting & scanning:** [Gaussian Splatting](https://github.com/graphdeco-inria/gaussian-splatting), [LichtFeld Studio](https://github.com/MrNeRF/LichtFeld-Studio), [AHA-3D](https://github.com/KevinXu02/aha-3d), [Spectral](https://github.com/gokayfem/spectral)
+- **Worlds, physics, shaders & video:** [Three.js](https://github.com/mrdoob/three.js), [Infinigen](https://github.com/princeton-vl/infinigen), [HunyuanWorld-1.0](https://github.com/Tencent-Hunyuan/HunyuanWorld-1.0), [Cesium](https://github.com/CesiumGS/cesium), [EZ-Tree](https://github.com/dgreenheck/ez-tree), [Jolt Physics](https://github.com/jrouwe/JoltPhysics), [Taichi](https://github.com/taichi-dev/taichi), [OpenVDB](https://github.com/AcademySoftwareFoundation/openvdb), [Material Maker](https://github.com/RodZill4/material-maker), [Silverscreen](https://github.com/gokayfem/silverscreen), [Art Motion](https://github.com/alchaincyf/huashu-art-motion), [ntsc-rs](https://github.com/ntsc-rs/ntsc-rs), [AudioCraft](https://github.com/facebookresearch/audiocraft), [OpenToonz](https://github.com/opentoonz/opentoonz), [HyperFrames](https://github.com/heygen-com/hyperframes)
 
 ## Credits
 
