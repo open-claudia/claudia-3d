@@ -7,8 +7,8 @@ const TYPES = { float32: Float32Array, uint32: Uint32Array, uint16: Uint16Array,
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
-async function bytes(url, onBytes) {
-  const res = await fetch(url);
+async function bytes(url, onBytes, init) {
+  const res = await fetch(url, init);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const reader = res.body.getReader(), parts = [];
   let n = 0;
@@ -225,9 +225,12 @@ export class Claudia {
 
   async load(base = 'assets/', progress, { photoFace = false } = {}) {
     const loader = new THREE.TextureLoader();
+    // The model files are rebuilt under the same names, and GitHub Pages lets a browser reuse them for 10 minutes.
+    // Check both with the server every time, so an old face or a mismatched pair is never loaded.
+    const fresh = { cache: 'no-cache' };
     const [man, mot, bin, motion, skin, skin2, face] = await Promise.all([
-      fetch(base + 'claudia.json').then(r => r.json()), fetch(base + 'motion.json').then(r => r.json()),
-      bytes(base + 'claudia.data.json', progress), bytes(base + 'motion.data.json', progress),
+      fetch(base + 'claudia.json', fresh).then(r => r.json()), fetch(base + 'motion.json').then(r => r.json()),
+      bytes(base + 'claudia.data.json', progress, fresh), bytes(base + 'motion.data.json', progress),
       loader.loadAsync(base + 'skin.jpg'), loader.loadAsync(base + 'skin2.jpg'),
       photoFace ? loader.loadAsync(base + 'photo-face.png') : null]);
     this.man = man; this.mot = mot; this.motion = motion;

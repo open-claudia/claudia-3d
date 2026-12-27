@@ -4,3 +4,4 @@ __pycache__/
 .DS_Store
 pipeline/t/*
 !pipeline/t/lm_r.npy
+pipeline/stage1.npz

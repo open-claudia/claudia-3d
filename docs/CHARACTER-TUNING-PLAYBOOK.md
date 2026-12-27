@@ -258,14 +258,13 @@ Options: `--rounds` (default 2), `--out`, `--start`, `--report` (default `render
 - Known gaps in `docs/NOTES.md`: eyelids and face depth need work, and lashes are less full than hers.
 - Judge both eyes. The left and right parameters are separate.
 
-### Stage 3: clavicle and upper-chest anatomy (in progress when written)
+### Stage 3: clavicle and upper-chest anatomy
 
-**Inputs:** the front portrait (`pipeline/crop_front.png`) and three-quarter views, rendered in both modes.
+**Inputs:** the front portrait (`pipeline/crop_front.png`) and the three-quarter portrait (`pipeline/crop_q1.png`), rendered in both modes.
 
-**Where the sculpt lives.** There are two copies of the same formula:
+**Where the sculpt lives.** The live sculpt is in `app/claudia.js`: `const CLAVICLE = {...}` and `shapeClavicle(geometry)`. It runs when the `body` geometry is built, in both modes, **after** `fitNeck`, because the collar fit flattens anything the pipeline puts on the clavicle band. It moves each vertex along its normal. The `rest` attribute is copied before the sculpt, so it does not include it.
 
-1. `pipeline/clothes.py`, section `# ---- clavicle outline`. It runs on the visible skin **after** the tank and shorts are cut from the unchanged body, so the clothes stay as they were. It reads `scoring/tuned_clavicle.json` (or the path in `CLAVICLE_JSON`).
-2. `app/claudia.js`, `const CLAVICLE = {...}` and `shapeClavicle(geometry)`. It runs when the `body` geometry is built, **after** `fitNeck`, so the collar fit cannot flatten it.
+`pipeline/clothes.py`, section `# ---- clavicle outline`, holds an earlier copy of the formula. It is **off**: `scoring/tuned_clavicle.json` (or the path in `CLAVICLE_JSON`) has `on: 0`. Its values are not the live ones.
 
 **Parameters** (metres, except `yc` which is a height in metres):
 
@@ -282,25 +281,35 @@ Options: `--rounds` (default 2), `--out`, `--start`, `--report` (default `render
 | `hoff`, `hw` | Hollow offset above the ridge, and hollow width |
 | `on` | 1 applies the sculpt, 0 turns it off |
 
-**Tank-neckline clearance:** the displacement is masked to the skin the tank leaves open. The mask uses the tank neckline shape (`neck_rx`, `neck_ry`, `neck_yc`, `neck_back_ry`, `neck_p` from `tuned_clothes.json`), so the ridge cannot poke through the neckline.
+**Live values** (`CLAVICLE`): ridge .0039, hollow .0035, notch .0024, below .0011, scm .0010, yc 1.4805, slope -.03, curve .08, wr .0065, hoff .010, hw .0075, on 1.
 
-**Tracing method** (scripts in `/Users/arsen/.cache/claudia-clavicle/`):
+**Tank-neckline clearance:** the displacement is multiplied by a mask based on the signed distance-like value `nf` (negative inside the neck opening). It is zero where `nf` ≥ -0.004, so also in a thin margin inside the neckline, and full where `nf` ≤ -0.014. `shapeClavicle()` hardcodes the neckline shape (`rx`, `ry`, `yc`, `back`, `p`). These match `neck_rx`, `neck_ry`, `neck_yc`, `neck_back_ry`, `neck_p` in `scoring/tuned_clothes.json` but are **not read from it**, so update both after refitting the neckline.
 
-1. Render front and three-quarter views in both modes. `render.py <out> [photoFace|normal]` writes copies of the skin worker as `scoring/clavicle_worker_photoFace.mjs` and `scoring/clavicle_worker_normal.mjs`, which differ only in the page URL.
-2. Align each render to the photo by the iris centres (`trace_try.py`: `iris()`, `align()`).
-3. Build a detail image: lightness minus a broad blur of itself (`det()`).
-4. Find the tank neckline per column (`neckline()`).
-5. Trace the ridge highlight (local lightness maximum), the shadow above it and the shadow below it, column by column, skipping the centre notch area. `trace_try2.py` follows the ridge with dynamic programming for a smooth curve.
-6. Find the notch as the darkest spot near the centre above the neckline.
-7. Compare the traced curves of photo, before and after on the zoomed front grid (`front_zoom.png`, `grid_front.png`), and check the three-quarter view.
-8. Change the parameters, rebuild, and repeat. The iterations were saved as `k2.json` … `k9.json`.
+**Tracing and measurement:** `scoring/tune_clavicle.py` traces and measures; despite its name it fits nothing. Change `CLAVICLE` by hand, then run:
 
-**State at 17:52 PT:**
+    .venv/bin/python scoring/tune_clavicle.py [--no-render]
 
-- `scoring/tuned_clavicle.json`: ridge 0.0052, hollow 0.0046, notch 0.0032, below 0.0014, scm 0.0013, yc 1.486, slope -0.03, curve 0.08, wr 0.0065, hoff 0.010, hw 0.0075, **`on: 0`**.
-- `CLAVICLE` in `app/claudia.js`: ridge .0039, hollow .0035, notch .0024, below .0011, scm .0010, yc 1.4805, slope -.03, curve .08, wr .0065, hoff .010, hw .0075, **`on: 1`**.
-- `scoring/tune_clavicle.py` is named in a comment in `pipeline/clothes.py` but does not exist in `scoring/`.
-- No final clavicle metrics were written. Treat the values as provisional until the clavicle work is merged and checked.
+1. Renders front and three-quarter views in both modes. It writes `scoring/clavicle_worker_photoFace.mjs` and `clavicle_worker_normal.mjs` from the skin worker.
+2. Aligns each render to its photo by the iris centres.
+3. Front: traces each collarbone's highlight ridge and finds the suprasternal notch. Three-quarter: traces the near shadow line above the neckline.
+4. Writes `scoring/tuned_clavicle_metrics.json`, `renders/clavicle-after-comparison.png` and `renders/clavicle-outline-overlay.png`.
+
+The script reads its "before" renders from, and writes its "after" renders to, `/Users/arsen/.cache/claudia-clavicle/`. Change `CACHE` to run it elsewhere.
+
+**Results** (from `tuned_clavicle_metrics.json`, before → after):
+
+| Front view | `?photoFace` | Standard |
+|---|---|---|
+| Ridge error | 21.23 → 1.23 mm | 18.44 → 2.54 mm |
+| Notch error | 16.44 → 9.21 mm | 9.88 → 2.43 mm |
+| Ridge contrast (photo 3.89) | 1.95 → 2.42 | 5.23 → 3.90 |
+| Notch depth (photo 2.46) | 2.52 → 3.33 | 3.23 → 2.51 |
+
+**Known gaps:**
+
+- The three-quarter shadow error got **worse**: 4.32 → 27.6 mm in `?photoFace`, 5.42 → 8.34 mm in standard. In the `?photoFace` overlay the "after" trace sits well above the photo's line, apparently on a different feature, so that number may be a tracing failure. It has not been confirmed either way.
+- In `?photoFace`, ridge contrast is still well below the photo, and the notch is off by 9 mm and deeper than the photo's.
+- No tank-neckline clipping figure is recorded. Clearance rests on the mask above.
 
 **Gotchas:**
 
@@ -457,26 +466,40 @@ Front likeness: SFace 0.7248 → 0.7309, landmark error 1.0519% → 0.9661%. Pic
 - Rebuild the photo layer from a fresh baseline after any head change.
 - `tune_skin.py --apply` writes both the texture and the defaults block.
 
-### Stage 7: rig and neck bending, motion polish (in progress when written)
+### Stage 7: rig and neck bending, motion polish
 
 **Problem reported:** the neck bends unnaturally, and the top part of the neck bulges as she shifts left and right.
 
-**Where it was worked on:** an isolated copy, `/Users/arsen/.cache/claudia-neck-dev/`, folder `neck/`.
+**Cause:** the motion capture rolls the neck while the head is held level, so the neck turns under the jaw and slides out sideways.
 
-**Reproduction and measurement:**
+**Fix:** `followHead(amount)` in `app/claudia.js`. `gaze()` calls it after levelling the head and adding the look turn (40% neck / 60% head), nod and tilt. It:
 
-- `probe*.mjs`: open the page headless and read bone rotations and posed vertices.
-- `seq.mjs`, `idle_scan.mjs`: step through the idle clip and save frames (`idle_seq/`, `idle_seq_sheet.jpg`) to catch the bulge during left/right shifts.
-- `grid.mjs`: pixel-grid close-ups of the neck.
-- `measure.py`: neck cross-section size per height band, posed vs rest, in the neck's frame.
-- `bulge.py`: neck width per height band (1.47 to 1.565 m) in the head frame, with neck and head roll.
-- `runtime_weights.json`: skin weights per height band. Around y 1.47–1.49 the body goes from mostly chest to mostly neck; from 1.49 up it is neck 0.98–1.00.
+1. reads the neck's and head's world rotations (`YXZ` order),
+2. rolls the neck toward the head's roll by `amount` (`neckFollow`, default 1: all of it),
+3. turns the neck toward the head's yaw by `neckYawFollow` (default 0.5: half), leaving neck pitch alone,
+4. restores the head's world orientation, so the head still faces the same way.
 
-**Cause found:** the motion capture rolls the neck while the head is held level, so the neck turns under the jaw and slides out sideways. The gaze code splits the look turn 40% neck / 60% head (`app/claudia.js`, `gaze()`), and idle tilt is added on the head only (`tilt`).
+`neckFollow = 0` turns it off, yaw share included. It is also skipped when `frozen` is true: the compare view, and `app/live-talk.js`, which sets its own neck/head split.
 
-**Fix tried in the copy:** `followHead(amount)`, added by `patch_roll.py`. After the head is posed, it rolls the neck toward the head's world roll by `amount` (`neckFollow`, default 1) and then restores the head's world orientation, so the head stays where it was. `patch_yaw.py` adds an optional yaw follow (`neckYawFollow`, default 0). Split experiments (`split_0.5_0.5`, `split_0.65_0.35`, `split_0.2_0.8`, `idle_yawsplit`) and look poses (`look.mjs`, look yaw ±30/±50) were compared in `split_cmp.jpg`, `yawsplit_cmp.jpg`, `pose_cmp.jpg` and `talk_cmp.jpg`.
+**Results** as reported in issue #4 (before → after):
 
-**State at 17:52 PT:** the live `app/claudia.js` does **not** contain `followHead`. The fix is only in the neck copy. No final neck metrics were recorded.
+| Clip | Upper-neck sideways shift | Max roll |
+|---|---|---|
+| Idle sway | 40.4 → 5.2 mm | 8.8° → 0.4° |
+| Talk | 50.3 → 3.4 mm | 15.5° → 0.3° |
+
+The script and exact definitions behind these are not in the repository. A separate headless check of the current code (`neckFollow` 0 → 1, `?photoFace`, one pass of each clip) gave:
+
+- Max neck-to-head roll difference: idle 8.6° → 0.0°, talk 15.1° → 0.0°.
+- Side-to-side range of the upper-neck skin's centre in the head's frame (`h_skin` vertices at rest height 1.515–1.545 m): idle 15.7 → 1.3 mm, talk 6.6 → 0.6 mm.
+
+The roll figures agree closely. The shift figures show the same improvement but **not the same millimetres**, so don't compare them with each other.
+
+The issue also gives neutral front SFace 0.74, unchanged. A frozen neutral pose skips `followHead()`, so the fix cannot change it; the 0.74 itself is not recorded in the repository.
+
+Picture: `renders/neck-bend-comparison.png`.
+
+**Earlier measurement scripts** (not in the repository) are in `/Users/arsen/.cache/claudia-neck-dev/neck/`: `probe*.mjs`, `seq.mjs`, `idle_scan.mjs`, `grid.mjs`, `measure.py`, `bulge.py`.
 
 **Stress test to run before accepting a neck fix:**
 
@@ -641,11 +664,11 @@ Run these in the live repository after merging, and only when no other build is 
 |---|---|---|---|---|
 | Profile and face geometry | `.venv/bin/python scoring/tune_profile.py [--apply] [--refit-camera]` | `scoring/profile_render_worker.mjs` | `PHOTO_PROFILE_DEFAULTS`, `setProfileParams()` | Outline error 0.55 → 0.25 px, worst 2.43 → 1.29 px |
 | Eyes | `.venv/bin/python scoring/tune_eyes.py [--rounds N] [--start f] [--apply]` | `scoring/eye_render_worker.mjs` | `PHOTO_EYE_DEFAULTS`, `setEyeParams()` | Loss 14.71 → 11.41; SFace 0.699 → 0.734; iris centre 2.35 → 0.99 px |
-| Clavicle (in progress) | Tracing scripts in `/Users/arsen/.cache/claudia-clavicle/`; `scoring/tune_clavicle.py` does not exist | `scoring/clavicle_worker_photoFace.mjs`, `clavicle_worker_normal.mjs` | `scoring/tuned_clavicle.json` → `pipeline/clothes.py`; `CLAVICLE` in `app/claudia.js` | No final metrics written |
+| Clavicle | `.venv/bin/python scoring/tune_clavicle.py [--no-render]` (measures only) | `scoring/clavicle_worker_photoFace.mjs`, `clavicle_worker_normal.mjs` | `CLAVICLE` in `app/claudia.js` | Front ridge error 21.23 → 1.23 mm (`?photoFace`), 18.44 → 2.54 mm (standard) |
 | Clothes | `.venv/bin/python scoring/tune_clothes.py fit \| measure \| picture`, then `./build.sh` | `scoring/clothes_render_worker.mjs` | `scoring/tuned_clothes.json` → `pipeline/clothes.py` | Portrait IoU 0.70 → 0.87; front tank 0.57 → 0.77; shorts 0.57 → 0.83 |
 | Hair | `.venv/bin/python scoring/tune_hair.py [--shape] [--look] [--apply] [--refit-camera]` | `scoring/hair_render_worker.mjs` | `PHOTO_HAIR_DEFAULTS`, `setHairParams()`, `placeClip()` | Front crown 8.4 → 2.0 mm; side hem 11.9 → 2.3 mm; side clip 29.0 → 8.4 mm |
 | Skin | `.venv/bin/python scoring/tune_skin.py [--apply] [--refit-camera] [--rounds N]` | `scoring/skin_render_worker.mjs` | `scoring/tuned_skin.json` → `pipeline/photo_face.py`; `PHOTO_SKIN_DEFAULTS` | Side jaw ΔE 13.3 → 4.7; three-quarter jaw 8.0 → 3.1; front SFace 0.725 → 0.731 |
-| Neck motion (in progress) | Scripts in `/Users/arsen/.cache/claudia-neck-dev/neck/` | headless Chrome probes | `followHead()` in the neck copy of `app/claudia.js` only | Not merged; no final metrics |
+| Neck motion | No script in the repository | headless Chrome probes | `followHead()`, `neckFollow`, `neckYawFollow` in `app/claudia.js` | Idle upper-neck shift 40.4 → 5.2 mm, talk 50.3 → 3.4 mm (issue #4) |
 | Offline talking | `pipeline/talk.sh clip.mp4` | `tests/render_talk.mjs` | `pipeline/t/talk/track.json` | Open corr 0.840, width 0.781, jaw 0.826 |
 | Live talking | `uv run pipeline/live_talk_train.py pipeline/t/talk/speech/LibriSpeech app/live-talk`; `node tests/live_talk.mjs` | browser GRU in `app/live-talk/listener.js` | `app/live-talk/net.bin`, `net.json` | Pass 2 live: open 0.617, width 0.685, jaw 0.630; late 0.043 s |
 | Voice clone | `invert.py`, `invert2.py`, `fit_dp.py`, `ev2.py`, `wer3.py` | `voice-clone/web/test.mjs` | `voice-clone/claudia.json` | Style recovered; WebGPU demo runs offline |

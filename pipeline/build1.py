@@ -17,5 +17,5 @@ if __name__=='__main__':
     with ProcessPoolExecutor(4) as ex: R=list(ex.map(v,[D+n+'.obj' for n in names]))
     ids=np.stack([r-V for n,r in zip(names,R) if n.startswith('identity')])
     en=[n for n in names if not n.startswith('identity')];ex_=np.stack([r-V for n,r in zip(names,R) if not n.startswith('identity')])
-    np.savez('ict.npz',V=V,vt=np.array(vt,np.float32),F=np.array(F),FT=np.array(FT),M=np.array(M),ids=ids,en=np.array(en),ex=ex_)
+    np.savez_compressed('ict.npz',V=V,vt=np.array(vt,np.float32),F=np.array(F),FT=np.array(FT),M=np.array(M),ids=ids,en=np.array(en),ex=ex_)
     print(ids.shape,ex_.shape,np.abs(ids).max((1,2))[:8],en)
