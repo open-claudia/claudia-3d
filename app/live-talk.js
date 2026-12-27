@@ -5,7 +5,7 @@ import { Claudia } from './claudia.js';
 import { Listener } from './live-talk/listener.js';
 import { createSpeech } from './live-talk/speech.js';
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), HOME = 'live-talk/';
-const HOLD = .17, LEAD = .045;     // played sound waits this long, so she can hear it first; lips arrive a little before the sound
+const HOLD = .17, LEAD = .065;     // played sound waits this long, so she can hear it first; lips arrive a little before the sound
 const fail = e => { $('wait').hidden = false; $('wait').textContent = "She couldn't start here. This page needs a current Chrome, Edge or Safari. (" + (e?.message ?? e) + ')'; console.error(e); };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
