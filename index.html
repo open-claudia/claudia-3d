@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Open Claudia — Real-Time 3D Character</title>
+  <meta name="description" content="Open-source real-time 3D character with offline WebGL viewer, reference-tuned geometry & materials, streaming lip-sync, and WebGPU voice.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Open Claudia — Real-Time 3D Character">
+  <meta property="og:description" content="Open-source real-time 3D character with offline WebGL viewer, reference-tuned geometry & materials, streaming lip-sync, and WebGPU voice.">
+  <meta property="og:url" content="https://open-claudia.github.io/claudia-3d/">
+  <meta property="og:image" content="https://open-claudia.github.io/claudia-3d/posts/3view.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Open Claudia — Real-Time 3D Character">
+  <meta name="twitter:description" content="Open-source real-time 3D character with offline WebGL viewer, reference-tuned geometry & materials, streaming lip-sync, and WebGPU voice.">
+  <meta name="twitter:image" content="https://open-claudia.github.io/claudia-3d/posts/3view.jpg">
+  <style>
+    :root {
+      --bg: #0b0d11;
+      --surface: #12161f;
+      --surface-2: #181e2a;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f5f8;
+      --muted: #98a2b3;
+      --accent: #f97316;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 600px at 50% -120px, rgba(249, 115, 22, 0.12), transparent 60%), var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      line-height: 1.5;
+    }
+    a { color: inherit; text-decoration: none; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    nav {
+      position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(14px);
+      background: rgba(11, 13, 17, 0.78);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px; gap: 16px;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 650; letter-spacing: -0.02em; font-size: 1.05rem;
+    }
+    .brand-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 14px var(--accent);
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 0.92rem; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .hero { padding: 72px 0 40px; text-align: center; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--accent-soft); color: #fdba74;
+      border: 1px solid rgba(249, 115, 22, 0.28);
+      font-size: 0.82rem; font-weight: 500; margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 auto 16px; max-width: 720px;
+      font-size: clamp(2.2rem, 5vw, 3.4rem);
+      font-weight: 700; letter-spacing: -0.035em; line-height: 1.08;
+    }
+    .subtitle {
+      margin: 0 auto 28px; max-width: 620px;
+      color: var(--muted); font-size: 1.08rem;
+    }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 18px; border-radius: 10px;
+      font-weight: 550; font-size: 0.94rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+      cursor: pointer; color: var(--text);
+    }
+    .btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.2); background: var(--surface-2); }
+    .btn-primary {
+      background: var(--accent); color: #111; border-color: transparent;
+    }
+    .btn-primary:hover { background: #fb923c; border-color: transparent; }
+    .tabs {
+      display: inline-flex; gap: 6px; padding: 5px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; margin: 28px auto 24px;
+    }
+    .tab {
+      padding: 8px 16px; border-radius: 8px; border: none;
+      background: transparent; color: var(--muted);
+      font-size: 0.9rem; font-weight: 550; cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .tab.active { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+    .stage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+    .video-wrap {
+      position: relative; width: 100%; padding-bottom: 56.25%;
+      border-radius: 12px; overflow: hidden; background: #000;
+    }
+    .video-wrap iframe {
+      position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+    }
+    .stage-img {
+      width: 100%; height: auto; display: block;
+      border-radius: 12px; cursor: zoom-in;
+    }
+    .stage-footer {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-top: 14px; font-size: 0.88rem; color: var(--muted);
+    }
+    .pill-group { display: flex; flex-wrap: wrap; gap: 8px; }
+    .pill {
+      padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--muted); font-size: 0.84rem; cursor: pointer;
+    }
+    .pill.active, .pill:hover { color: var(--text); border-color: rgba(249, 115, 22, 0.5); }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px; margin: 48px 0 64px;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 20px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }
+    .card p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 44px; color: var(--muted); font-size: 0.86rem;
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px;
+    }
+    .lightbox {
+      position: fixed; inset: 0; z-index: 50;
+      background: rgba(5, 7, 10, 0.92); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px; cursor: zoom-out;
+    }
+    .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 10px; }
+    @media (max-width: 640px) {
+      .nav-links { gap: 12px; font-size: 0.84rem; }
+      .hero { padding: 48px 0 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import React, { useState } from "https://esm.sh/react@19";
+    import { createRoot } from "https://esm.sh/react-dom@19/client";
+    import htm from "https://esm.sh/htm@3";
+
+    const html = htm.bind(React.createElement);
+
+    const RENDERS = [
+      {
+        id: "3view",
+        label: "3-View (Front / 3/4 / Side)",
+        src: "posts/3view.jpg",
+        full: "renders/skin-after-3view.png",
+        caption: "Side-by-side comparison against reference across front, 3/4, and profile cameras."
+      },
+      {
+        id: "clavicle",
+        label: "Clavicle & Shoulders",
+        src: "renders/clavicle-after-comparison.png",
+        full: "renders/clavicle-after-comparison.png",
+        caption: "Clavicle contour and upper-torso lighting refinement."
+      },
+      {
+        id: "neck",
+        label: "Neck Bend Fix",
+        src: "renders/neck-bend-comparison.png",
+        full: "renders/neck-bend-comparison.png",
+        caption: "Eliminating neck-bend bulge under head rotation."
+      }
+    ];
+
+    const HIGHLIGHTS = [
+      {
+        title: "100% Offline 3D Viewer",
+        body: "Runs locally in WebGL with zero cloud dependencies, verified by automated render checks."
+      },
+      {
+        title: "Reference-Tuned Likeness",
+        body: "Iterative geometry, eye, hair, skin pigmentation, and cloth tuning scored side-by-side from matched cameras."
+      },
+      {
+        title: "Real-Time Lip-Sync",
+        body: "Streaming audio-driven facial animation running live in the browser alongside the 3D rig."
+      },
+      {
+        title: "WebGPU Voice Clone",
+        body: "Client-side Supertonic WebGPU voice synthesis built for interactive live-talk demos."
+      }
+    ];
+
+    function App() {
+      const [tab, setTab] = useState("renders");
+      const [renderId, setRenderId] = useState("3view");
+      const [zoomSrc, setZoomSrc] = useState(null);
+
+      const currentRender = RENDERS.find(r => r.id === renderId) || RENDERS[0];
+
+      return html`
+        <nav>
+          <div className="container nav-inner">
+            <a className="brand" href="./">
+              <span className="brand-dot" />
+              <span>Open Claudia</span>
+            </a>
+            <div className="nav-links">
+              <a href="app/">3D Viewer</a>
+              <a href="https://github.com/open-claudia/claudia-3d" target="_blank" rel="noreferrer">GitHub</a>
+              <a href="https://x.com/openclaudia3d" target="_blank" rel="noreferrer">X</a>
+              <a href="https://www.youtube.com/@openclaudia" target="_blank" rel="noreferrer">YouTube</a>
+            </div>
+          </div>
+        </nav>
+
+        <main className="container">
+          <section className="hero">
+            <div className="badge">Open-Source 3D Character Pipeline</div>
+            <h1>Real-time 3D Claudia, right in the browser.</h1>
+            <p className="subtitle">
+              Reference-tuned 3D likeness, real-time audio lip-sync, and WebGPU voice synthesis — built to run completely offline.
+            </p>
+            <div className="cta-row">
+              <a className="btn btn-primary" href="app/">Launch 3D Viewer</a>
+              <a className="btn" href="app/live-talk.html?photoFace">Open Live Talk</a>
+              <a className="btn" href="https://github.com/open-claudia/claudia-3d" target="_blank" rel="noreferrer">View on GitHub</a>
+            </div>
+
+            <div className="tabs" role="tablist">
+              <button
+                className=${"tab " + (tab === "renders" ? "active" : "")}
+                onClick=${() => setTab("renders")}
+              >
+                Visual Comparisons
+              </button>
+              <button
+                className=${"tab " + (tab === "video" ? "active" : "")}
+                onClick=${() => setTab("video")}
+              >
+                Talking Demo
+              </button>
+            </div>
+          </section>
+
+          <section className="stage">
+            ${tab === "renders" ? html`
+              <div>
+                <img
+                  className="stage-img"
+                  src=${currentRender.src}
+                  alt=${currentRender.label}
+                  onClick=${() => setZoomSrc(currentRender.full)}
+                />
+                <div className="stage-footer">
+                  <div className="pill-group">
+                    ${RENDERS.map(r => html`
+                      <button
+                        key=${r.id}
+                        className=${"pill " + (r.id === renderId ? "active" : "")}
+                        onClick=${() => setRenderId(r.id)}
+                      >
+                        ${r.label}
+                      </button>
+                    `)}
+                  </div>
+                  <a href=${currentRender.full} target="_blank" rel="noreferrer" style=${{ color: "#fdba74" }}>
+                    Open full-res PNG ↗
+                  </a>
+                </div>
+                <p style=${{ margin: "10px 0 0", fontSize: "0.86rem", color: "var(--muted)" }}>
+                  ${currentRender.caption}
+                </p>
+              </div>
+            ` : html`
+              <div>
+                <div className="video-wrap">
+                  <iframe
+                    src="https://www.youtube.com/embed/juOSccSPCU0"
+                    title="Open Claudia — Real-Time 3D Talking Test (Side-by-Side)"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+                <div className="stage-footer">
+                  <span>Real-time 3D talking test synced side-by-side against reference audio.</span>
+                  <a href="renders/talk-live-side-by-side.mp4" target="_blank" rel="noreferrer" style=${{ color: "#fdba74" }}>
+                    Direct MP4 ↗
+                  </a>
+                </div>
+              </div>
+            `}
+          </section>
+
+          <section className="grid">
+            ${HIGHLIGHTS.map(item => html`
+              <div className="card" key=${item.title}>
+                <h3>${item.title}</h3>
+                <p>${item.body}</p>
+              </div>
+            `)}
+          </section>
+        </main>
+
+        <footer className="container">
+          <span>Open Claudia 3D · Hosted on GitHub Pages (zero-build React)</span>
+          <div style=${{ display: "flex", gap: "16px" }}>
+            <a href="posts/3view.html">3-View Share Card</a>
+            <a href="https://github.com/open-claudia/claudia-3d" target="_blank" rel="noreferrer">Source</a>
+            <a href="https://x.com/openclaudia3d" target="_blank" rel="noreferrer">@openclaudia3d</a>
+            <a href="https://www.youtube.com/@openclaudia" target="_blank" rel="noreferrer">@openclaudia</a>
+          </div>
+        </footer>
+
+        ${zoomSrc ? html`
+          <div className="lightbox" onClick=${() => setZoomSrc(null)}>
+            <img src=${zoomSrc} alt="Full resolution preview" />
+          </div>
+        ` : null}
+      `;
+    }
+
+    createRoot(document.getElementById("root")).render(html`<${App} />`);
+  </script>
+</body>
+</html>
