@@ -46,7 +46,9 @@ def lesson(job):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('speech', type=pathlib.Path); ap.add_argument('out', type=pathlib.Path); ap.add_argument('--warm', type=pathlib.Path); ap.add_argument('--steps', type=int, default=4000); ap.add_argument('--lead', type=int, default=0)
-    ap.add_argument('--closure', type=float, default=2., help='how much more a missed lip closure costs than a false one'); arg = ap.parse_args(); src, out = arg.speech, arg.out; torch.manual_seed(3); jobs = []; t0 = time.time()
+    ap.add_argument('--closure', type=float, default=2., help='how much more a missed lip closure costs than a false one'); arg = ap.parse_args()
+    if not 0 <= arg.lead <= AHEAD: ap.error(f'--lead must be from 0 to {AHEAD}')
+    src, out = arg.speech, arg.out; torch.manual_seed(3); jobs = []; t0 = time.time()
     for tr in sorted(src.rglob('*.trans.txt')):
         for l in tr.read_text().splitlines(): k, _, s = l.partition(' '); jobs.append((tr.parent / f'{k}.flac', s))
     cache = src.parent / 'lessons.pt'
@@ -58,7 +60,7 @@ def main():
     who = sorted({t.parts[-3] for t in src.rglob('*.trans.txt')}); test = set(who[::9]);   # by the folders, so a partly prepared set holds out the same people
     print(len(L), 'of', len(jobs), 'lines,', len(who), 'speakers,', round(sum(len(l[1]) for l in L) / A.SR / 60), 'minutes, prepared in', round(time.time() - t0), 's', flush=True)
     rng = np.random.default_rng(3); tail = np.zeros(8000, np.float32); raw = []
-    for sp, x, y, _ in L:     # quiet on both ends, so she learns to rest; some lines louder, noisier
+    for sp, x, y, *_ in L:    # quiet on both ends, so she learns to rest; some lines louder, noisier
         for take in range(1 if sp in test else 2):
             z = np.concatenate([tail, x, tail]); g = 10 ** (rng.uniform(-14, 8) / 20) if take else 1.; z = z * g + rng.standard_normal(len(z)).astype(np.float32) * 10 ** (rng.uniform(-75, -42) / 20)
             f = features(z.astype(np.float32)); q = np.zeros((len(f), y.shape[1]), np.float32); q[50:50 + len(y)] = y[:len(f) - 50]
@@ -74,7 +76,7 @@ def main():
         for i in rng.choice(len(train), B, p=p):
             _, f, q = train[i]; a = rng.integers(len(f) - T); tilt = np.interp(np.arange(BANDS), np.linspace(0, BANDS - 1, 5), rng.normal(0, .13, 5)); v = f[a:a + T] + tilt; at = np.clip(np.arange(BANDS) * rng.uniform(.9, 1.1) + rng.uniform(-1, 1), 0, BANDS - 1); lo = np.floor(at).astype(int); hi = np.minimum(lo + 1, BANDS - 1); v = v[:, lo] * (1 - at + lo) + v[:, hi] * (at - lo)   # a longer or shorter throat
             if rng.random() < .5: m = rng.integers(BANDS - 6); v[:, m:m + rng.integers(1, 7)] = v.mean()
-            X.append(v); q = q[a:a + T]; Y.append(np.concatenate([np.repeat(q[:1], delay, 0), q[:-delay]]))
+            X.append(v); q = q[a:a + T]; Y.append(np.concatenate([np.repeat(q[:1], delay, 0), q[:len(q) - delay]]))
         X = torch.tensor(np.array(X), dtype=torch.float32, device=dev); Y = torch.tensor(np.array(Y), device=dev); o = net(X)[:, 25:]; Y = Y[:, 25:]
         d = (o - Y) / S; soft = (d ** 2 * .5 + d.abs() * .5)[..., ~hard].mean(); bce = torch.nn.functional.binary_cross_entropy_with_logits(o[..., hard], Y[..., hard], pos_weight=torch.tensor(arg.closure, device=dev)); loss = soft + 1.5 * bce
         opt.zero_grad(); loss.backward(); torch.nn.utils.clip_grad_norm_(net.parameters(), 1.); opt.step(); sch.step()
@@ -82,7 +84,7 @@ def main():
     net = net.cpu().eval(); P, Q = [], []
     with torch.no_grad():
         for te, f, q in raw:
-            if te: y = net(torch.tensor(f, dtype=torch.float32)[None])[0]; y[:, hard.cpu()] = torch.sigmoid(y[:, hard.cpu()]); P.append(y.numpy()[delay:]); Q.append(q[:-delay])
+            if te: y = net(torch.tensor(f, dtype=torch.float32)[None])[0]; y[:, hard.cpu()] = torch.sigmoid(y[:, hard.cpu()]); P.append(y.numpy()[delay:]); Q.append(q[:len(q) - delay])
     P, Q = np.concatenate(P), np.concatenate(Q); score = {c: round(float(np.corrcoef(P[:, i], Q[:, i])[0, 1]), 3) for i, c in enumerate(A.CH) if Q[:, i].std() > 1e-4}; print('unseen speakers, correlation with the teacher', score)
     out.mkdir(parents=True, exist_ok=True); parts, blob, at = {}, [], 0
     for k, v in net.state_dict().items(): a = v.numpy().astype('<f4'); parts[k] = [at, list(a.shape)]; at += a.size; blob.append(a.tobytes())

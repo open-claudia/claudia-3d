@@ -58,6 +58,8 @@ def score(net, lines):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('lessons'); ap.add_argument('net', nargs='?', default=str(ROOT / 'app/live-talk')); ap.add_argument('--out'); ap.add_argument('--speakers', help='held-out speaker ids, if lessons.pt lacks some speakers'); o = ap.parse_args()
-    lines, n = held_out(torch.load(o.lessons, weights_only=False), o.speakers); res = dict(speakers=n, **score(o.net, lines))
+    lines, n = held_out(torch.load(o.lessons, weights_only=False), o.speakers)
+    if any(len(l) < 4 for l in lines): raise SystemExit('This lessons.pt is from before phone timings were saved. Delete it and run pipeline/live_talk_train.py again.')
+    res = dict(speakers=n, **score(o.net, lines))
     if o.out: pathlib.Path(o.out).write_text(json.dumps(res))
     print(json.dumps(res))
