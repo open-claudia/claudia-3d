@@ -1,0 +1,93 @@
+{
+ "wrap": [
+  [0.2, 0.41, 0.61, 0.79, 0.76, 0.49],
+  [0.48, 0.88, 1.28, 1.96, 1.9, 1.21],
+  [0.93, 1.69, 2.17, 3.23, 3.58, 2.17],
+  [1.67, 3.51, 5.69, 8.15, 6.62, 3.33],
+  [1.12, 2.51, 4.22, 5.57, 3.76, 1.76]
+ ],
+ "lift": [
+  [0.24, 0.07, -0.21, -0.4],
+  [0.99, 1.39, 1.05, 0.25],
+  [2.04, 3.55, 3.04, 1.55],
+  [2.69, 4.62, 4.21, 2.04]
+ ],
+ "photo": {
+  "side": {
+   "upper_lid_deg": 16.9352,
+   "lower_lid_deg": -16.0613,
+   "outer_brow_deg": 1.819,
+   "eye_depth": 32.6,
+   "eye_height": 18.0,
+   "eye_height_over_depth": 0.5521
+  },
+  "far_eye_strip_px": {
+   "three_quarter": 2.6975,
+   "check": 4.8875
+  }
+ },
+ "before": {
+  "side": {
+   "upper_lid_deg": 29.2443,
+   "lower_lid_deg": -12.5887,
+   "outer_brow_deg": 17.7165,
+   "eye_depth": 28.4,
+   "eye_height": 21.9999,
+   "eye_height_over_depth": 0.7746
+  },
+  "far_eye_strip_px": {
+   "three_quarter": 6.8252,
+   "check": 8.3015
+  },
+  "profile_outline_px": {
+   "forehead": 0.52,
+   "nose bridge": 0.21,
+   "nose tip and base": 0.31,
+   "lips": 0.2,
+   "chin": 0.18,
+   "under chin": 0.24,
+   "all": 0.25,
+   "worst": 1.29
+  },
+  "front_brow_off_px": 7.1111,
+  "front_eye_corner_moved_px": 0.0,
+  "front": {
+   "sface": 0.7345,
+   "landmark_error_pct": 1.0735,
+   "sface_mean": 0.7235,
+   "landmark_error_mean_pct": 1.0443
+  }
+ },
+ "after": {
+  "side": {
+   "upper_lid_deg": 25.3495,
+   "lower_lid_deg": -13.4499,
+   "outer_brow_deg": 9.2348,
+   "eye_depth": 31.9016,
+   "eye_height": 22.3841,
+   "eye_height_over_depth": 0.7017
+  },
+  "far_eye_strip_px": {
+   "three_quarter": 4.5535,
+   "check": 7.3721
+  },
+  "profile_outline_px": {
+   "forehead": 0.52,
+   "nose bridge": 0.21,
+   "nose tip and base": 0.31,
+   "lips": 0.2,
+   "chin": 0.18,
+   "under chin": 0.24,
+   "all": 0.25,
+   "worst": 1.29
+  },
+  "front_brow_off_px": 1.6419,
+  "front_eye_corner_moved_px": 1.8868,
+  "front": {
+   "sface": 0.7373,
+   "landmark_error_pct": 0.8386,
+   "sface_mean": 0.7282,
+   "landmark_error_mean_pct": 0.899
+  }
+ }
+}

@@ -40,7 +40,15 @@ The photo layer used to stop halfway across the cheek, darker than the skin arou
 - Side jaw colour error 13.3 to 4.7, three-quarter jaw 8.0 to 3.1 (CIEDE2000). Front SFace 0.725 to 0.731.
 - The texture's brightening is capped: past about 2 its red clips and the neck turned yellow.
 
+## Midface wrap (issue #1)
+Her outer eye sockets, temples and upper cheeks sat too far forward, which left a flat strip beside the far eye in three-quarter view. `pipeline/midface.py` slides them back along the front portrait's sight lines by up to 8.2 mm and lifts the brow tails by up to 4.6 mm. `scoring/tune_midface.py` fits both (`scoring/tuned_midface.json`).
+- Strip beside the far eye 6.8 to 4.6 px (photo 2.7). Side view: upper lid +29.2 to +25.3 degrees (photo +16.9), lower lid -12.6 to -13.4 (photo -16.1), outer brow +17.7 to +9.2 (photo +1.8), eye height over depth 0.77 to 0.70 (photo 0.55). Profile outline unchanged.
+- Front SFace 0.736 to 0.734; averaged over seven small shifts 0.742 to 0.730. Closing the strip further (3.7 px) dropped it to 0.722, so the outermost part of the wrap is held back (`EASE`).
+- Score the finished page, not the tuner's own pose: the two disagreed by about 0.01 to 0.02.
+- `tests/render.mjs` without `--photo-face` now asks for `photoFace=0`. The page turns photoFace on by default, so a "fresh baseline" already had the photo on it and a rebuilt overlay scored 0.52.
+
 ## Known gaps
+- The strip beside the far eye and the side-view lid and brow angles are closer but not at the photo yet.
 - Mouth shape is slightly worse than in the first version. Eyelids and face depth need work; the sheet's angled photos (`crop_q1` to `crop_q3`) can guide depth.
 - Lashes are less full than hers, the lower hair is darker, the hair outline is neater, and the coat fabric is smooth.
 - Suggested next step, not yet approved by Arsen: mouth, then eyelids, then depth, re-scoring after each change.
