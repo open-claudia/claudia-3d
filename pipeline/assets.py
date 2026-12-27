@@ -113,6 +113,9 @@ def mesh(name,V,T,W,uv=None,extra=None,N=None):
 mat=z['M'];vt=z['vt']
 groups={'skin':(0,11144),'mouth':(11144,13226),'sock':(13226,14034),'gums':(14034,17006),'teeth':(17006,21496),'eyeL':(21496,23094),'eyeR':(23094,24692),'tear':(24692,25018),'occ':(25048,25304),'lash':(25304,26384)}
 ALLW=np.zeros((len(P),NB));ALLW[:nh]=HW;ALLW[nh:,ix['head']]=1
+c2=fit['c2'][0];Rm=R.from_rotvec(c2[:3]);D_=c2[6]*10;eye=Rm.inv().apply([0,0,D_])*S+off+[0,NECK,0]   # the front portrait's camera
+# hair, skin painting and the tuner work from the unwrapped head, so stage1.npz keeps that one
+import midface;unwrapped=full;full=midface.sculpt(full+[0,NECK,0],eye)-[0,NECK,0]
 src=[]
 for g,(lo,hi) in groups.items():
     f,ftg=F[lo:hi],FT[lo:hi]
@@ -137,13 +140,13 @@ for e in use:
     put('x_'+e+'.i',i,'uint16' if len(P)<65536 else 'uint32');put('x_'+e+'.d',np.round(d[i]/mx*32767),'int16');shapes.append([e,float(mx),len(i)])
 man['shapes']=shapes;man['nHead']=len(P)
 eyec=[(c*S+off+[0,NECK,0]).tolist() for c in eyeC];man['eyes']={'c':eyec,'r':float(eyeR[0]*S)}
-np.savez('stage1.npz',BV=BV,BT=BT,BW=BW,BN=BN,full=full,ft=ft,rest=rest,cut=cut,chinY=chinY,S=S,off=off,HW=HW)
+np.savez('stage1.npz',BV=BV,BT=BT,BW=BW,BN=BN,full=unwrapped,ft=ft,rest=rest,cut=cut,chinY=chinY,S=S,off=off,HW=HW)
 exec(open('clothes.py').read())
 import subprocess,sys;subprocess.run([sys.executable,'hair.py'],check=True)
 hz=np.load('hair.npz');Y=hz['Y']+[0,NECK,0];lo,hi=Y.min((0,1)),Y.max((0,1));put('hair.p',np.round((Y-lo)/(hi-lo)*65535),'uint16');put('hair.a',np.stack([hz['layer']*255,hz['streak']*255,np.random.default_rng(1).random(len(Y))*255,hz['bang']*255],1),'uint8')
 man['hair']={'n':len(Y),'k':Y.shape[1],'lo':lo.tolist(),'hi':hi.tolist(),'clip':(hz['clip']+[0,NECK,0]).tolist(),'clipn':hz['clipn'].tolist()}
 exec(open('ao.py').read())
-rest=rest.copy();rest[ix['head'],1]+=NECK;c2=fit['c2'][0];Rm=R.from_rotvec(c2[:3]);D_=c2[6]*10
-man['cam']={'pos':(Rm.inv().apply([0,0,D_])*S+off+[0,NECK,0]).tolist(),'up':Rm.inv().apply([0,1,0]).tolist(),'fwd':Rm.inv().apply([0,0,-1]).tolist(),'focal':float(np.exp(c2[3])*D_),'cx':float(c2[4]*100),'cy':float(-c2[5]*100),'w':899,'h':1123}
+rest=rest.copy();rest[ix['head'],1]+=NECK
+man['cam']={'pos':eye.tolist(),'up':Rm.inv().apply([0,1,0]).tolist(),'fwd':Rm.inv().apply([0,0,-1]).tolist(),'focal':float(np.exp(c2[3])*D_),'cx':float(c2[4]*100),'cy':float(-c2[5]*100),'w':899,'h':1123}
 man['bones']=[[n,int(p),np.round(r,5).tolist()] for n,p,r in zip(names,b['par'],rest)]
 open('../app/assets/claudia.bin','wb').write(blob);json.dump(man,open('../app/assets/claudia.json','w'),separators=(',',':'));print('bin MB',len(blob)/1e6)
