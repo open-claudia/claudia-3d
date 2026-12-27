@@ -522,7 +522,15 @@ This runs `uv run pipeline/audio_talk.py` (speech to a 24 fps face track: Whispe
 | Mouth trails the teacher | 7 ms | 0 ms |
 | Jaw / lip-gap correlation | 0.741 / 0.639 | 0.735 / 0.646 |
 
-**Browser:** `app/live-talk.html` with `app/live-talk.js`. `app/live-talk/ear.js` is an AudioWorklet that sends 16 kHz mono in 10 ms pieces. `listener.js` runs the network. The played sound is held back by `HOLD = .17` s so she can hear it first, and lips arrive `LEAD = .045` s early. The page uses the photo face unless `photoFace=0`. Controls: Play, Use my mic, Open a file, and "Live from sound" vs "Prepared track".
+**Against the reference clip** (real-time Chrome run, drawn with the hair strands hidden; lag in 24 fps frames):
+
+| | Before | After |
+|---|---:|---:|
+| Open | 0.695, lag 0 | 0.759, lag 0 |
+| Width | 0.718, lag 1 | 0.737, lag 0 |
+| Jaw | 0.625, lag 1 | 0.664, lag 0 |
+
+**Browser:** `app/live-talk.html` with `app/live-talk.js`. `app/live-talk/ear.js` is an AudioWorklet that sends 16 kHz mono in 10 ms pieces. `listener.js` runs the network. The played sound is held back by `HOLD = .17` s so she can hear it first, and lips arrive `LEAD = .065` s early. The page uses the photo face unless `photoFace=0`. Controls: Play, Use my mic, Open a file, and "Live from sound" vs "Prepared track".
 
 **Test:**
 
