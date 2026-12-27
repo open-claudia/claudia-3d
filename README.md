@@ -36,6 +36,8 @@ Add `?photoFace` to try the photo overlay on the animated head. This mode uses t
 
 `build.sh` replaces the files in `app/assets`, so commit or copy the folder first.
 
+`pipeline/stage1.npz` is not in Git. `build.sh` makes it, so run that once before `pipeline/clips.py`, `pipeline/hv.py` or `scoring/tune_clothes.py`.
+
 After changing the head, rebuild the experimental overlay from a fresh baseline:
 
     node tests/render.mjs renders/photo-face-baseline.jpg --face-projection=pipeline/t/photo-face-projection.json
