@@ -505,6 +505,22 @@ This runs `uv run pipeline/audio_talk.py` (speech to a 24 fps face track: Whispe
 - It sees only `AHEAD` frames past the moment it draws. The shipped model uses `ahead: 8`.
 - Training data: Mini LibriSpeech read speech (CC BY 4.0). Every ninth speaker is held out. No picture and no part of the demo clip is used. 4000 steps, about an hour on this Mac.
 - Output: `app/live-talk/net.bin` (177,611 weights) and `net.json`.
+- The shipped weights are a later fine-tune of pass 2: `--warm app/live-talk --steps 1500 --lead 1 --closure 3` on 2 CPU threads, over 1,839 of the set's 2,608 lines (all held-out speakers complete).
+
+**Held-out score** (the page's own `listener.js`, room noise between lines, speakers it never trained on):
+
+    .venv/bin/python scoring/live_talk_eval.py pipeline/t/talk/speech/lessons.pt [--speakers 1088,19,2428,3576,5789,7367]
+
+`--speakers` is only needed when `lessons.pt` lacks some speakers.
+
+| 6 speakers, 358 lines | Pass 2 | Now |
+|---|---:|---:|
+| Lips apart in silence, share of time | 20.9% | 0.5% |
+| m, b, p closures hit | 77.8% | 82.6% |
+| f, v lip-on-teeth hit | 68.2% | 77.3% |
+| False m, b, p closures a minute | 12.1 | 15.2 |
+| Mouth trails the teacher | 7 ms | 0 ms |
+| Jaw / lip-gap correlation | 0.741 / 0.639 | 0.735 / 0.646 |
 
 **Browser:** `app/live-talk.html` with `app/live-talk.js`. `app/live-talk/ear.js` is an AudioWorklet that sends 16 kHz mono in 10 ms pieces. `listener.js` runs the network. The played sound is held back by `HOLD = .17` s so she can hear it first, and lips arrive `LEAD = .045` s early. The page uses the photo face unless `photoFace=0`. Controls: Play, Use my mic, Open a file, and "Live from sound" vs "Prepared track".
 
@@ -529,7 +545,8 @@ It plays the clip in real time in `live-talk.html?photoFace` and reports frame r
 **Gotchas:**
 
 - The live model is speaker-independent, so a new character does not need retraining unless the mouth shapes change.
-- Check the closed-mouth rest between phrases, and the lip closures on p, b and m.
+- Check the closed-mouth rest between phrases, and the lip closures on p, b and m. `listener.js` closes the mouth 0.3 s into a pause.
+- Software rendering without a GPU spends nearly all its time on the hair strands. For mouth-only scoring, hiding them takes a frame from seconds to tens of milliseconds.
 - Frame 0 of the reference has a slightly open mouth (3.3).
 
 ### Stage 9: Supertonic 3 voice clone (WebGPU)
