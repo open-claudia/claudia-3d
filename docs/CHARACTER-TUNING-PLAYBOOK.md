@@ -307,6 +307,10 @@ Options: `--rounds` (default 2), `--out`, `--start`, `--report` (default `render
 - Keep the ridge inside the open neckline.
 - Check normal mode as well as `?photoFace`, because `fitNeck` shapes the collar differently in each mode.
 - During a rebuild the asset can be briefly incomplete, so the page may show a missing body until the build finishes.
+- Known gap, three-quarter (issue #8): the old "worse" shadow errors (4.32 → 27.6 and 5.42 → 8.34 mm) were tracing failures. The photo trace followed the tank neckline, and "standard" was rendering `?photoFace`. Fixed in `scoring/tune_clavicle.py`, which now needs `?photoFace=0` for standard and renders its own before (`CLAVICLE` off) into `$CLAVICLE_CACHE`, default `~/.cache/claudia-clavicle`.
+- Known gap, `?photoFace`: the model shows no crease under the near collarbone in three-quarter (contrast 1.4, photo 7.5), so there is no error to report. The sculpted groove projects within 1.3 mm of the photo's crease.
+- Known gap, standard: the crease is found (4.9 contrast, 4.3 mm error; 2.6 to 6.6 mm as the trace box moves), but the sculpted groove projects 8.7 mm low. Raising `yc` by 4 mm took the `?photoFace` front ridge error from 1.24 to 7.07 mm, so `CLAVICLE` is unchanged.
+- Known gap, standard: pale lace-like patches show on the lower neck, with the sculpt on or off.
 
 ### Stage 4: clothes tuning
 

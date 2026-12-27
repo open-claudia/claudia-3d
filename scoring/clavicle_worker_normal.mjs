@@ -16,7 +16,12 @@ const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePat
 const page = await browser.newPage({ viewport: { width: 900, height: 1123 } }), errors = [], outside = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.route('**/*', r => { const u = r.request().url(); if (u.startsWith(home) || /^(data|blob):/.test(u)) return r.continue(); outside.push(u); return r.abort(); });
-await page.goto(home + '/index.html?test=1');
+if (process.env.CLAVICLE_SET) await page.route('**/claudia.js', async r => {
+  const js = await (await r.fetch()).text(), set = 'Object.assign(CLAVICLE, ' + process.env.CLAVICLE_SET + ');\nfunction shapeClavicle(';
+  if (!js.includes('function shapeClavicle(')) throw new Error('shapeClavicle not found');
+  await r.fulfill({ contentType: 'text/javascript', body: js.replace('function shapeClavicle(', set) });
+});
+await page.goto(home + '/index.html?test=1&photoFace=0');
 await page.waitForFunction('window.READY', null, { timeout: 60000 });
 await page.evaluate('SHOT().then(()=>{compare(true);run(1.5)})');
 await page.evaluate(() => {
