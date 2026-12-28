@@ -37,6 +37,7 @@ Matched to the reference sheet: ribbed white crop tank, black high-waisted short
 ## Coat tailoring (issue #22)
 - Sleeves are rounded about the arm bones (`pipeline/clothes.py`), not offset from the muscles. The collar is smoothed and thinner. The notch on the lapels is shallower.
 - The skirt in `app/claudia.js` smooths the simulated cloth, then adds shallow rounded folds. The coat's large noise bumps are gone.
+- The smoothing and folds may only move the skirt outward from the simulated cloth. Moving it inward let her shorts and thigh show through in Wave.
 - Still visible: a ledge at the hips where the skirt starts, and a dark gap inside the collar tips.
 
 ## Skin tone with ?photoFace
@@ -65,6 +66,18 @@ The body mesh has points about 1 cm apart there, too coarse for a navel, so `app
 - 60 frames a second in Chrome (WebGPU, 2224 px wide canvas), standing and dancing, with outside requests blocked.
 - `setup-pipeline.sh` has been run with Python 3.12. A full rebuild takes about a minute and draws an identical picture, though some asset files differ in their last digits from the cloud build.
 - The page opens on the Bust view. The lower coat button is partly buried in the skirt.
+
+## Body under the clothes (issue #28)
+Before, the skin under the tank, shorts, socks and shoes was cut away, so taking them off showed holes.
+- `body` is now the whole body. It carries how far each point lies inside each garment (`body.under`, `body.base`); `app/claudia.js` hides it only while that garment is worn.
+- `bra` and `briefs` are a plain base layer, shown only without the tank or shorts, so she is never bare. Keep them in any render you share.
+- Set `parts.top`, `parts.pants` or `parts.shoes` invisible to take it off; the rest follows (`layers()`). Without shoes she drops 36 mm, the height of the platform soles.
+- Skin has two sets of contact shadows: `body.ao` clothed, `body.bare` with nothing worn.
+- The body mesh can take no more vertex attributes: WebGPU allows eight buffers, and a ninth draws the whole frame black.
+- `node tests/body.mjs out.jpg --hide=top,pants,shoes` draws front, three-quarter, side and back.
+
+Left for issue #29: pants and jacket, more garments to swap, socks separate from shoes, a UI switch for the base layer if wanted, and skin hiding for new garments (today one field per garment, built in `pipeline/clothes.py`).
+Known before this change and still there: with `?photoFace=0`, a jagged colour edge where the head meets the neck.
 
 ## Bangs, streak and star clip (issue #23)
 All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-clip.jpg` (photo, before, after).

@@ -41,6 +41,7 @@ const bump = Fn(([h, k]) => {
 const NAVEL_Y = 1.112;
 // her head against her shoulders, measured from the photo
 export const HEAD = .93;
+const SOLE = .036;   // the lift of her sneakers, LIFT in pipeline/assets.py
 
 // Tunable eye appearance, gaze, lash and lid-shape weights for photoFace mode.
 // Every shader parameter is uniform-backed so the programmatic eye tuner
@@ -279,7 +280,7 @@ export class Claudia {
 
   skinned(name, material, opts = {}) {
     const g = new THREE.BufferGeometry(), pos = this.arr(name + '.p').slice();
-    if (name === 'body') fitNeck(pos, this.maps.face);
+    if (name === 'body' || name === 'bra') fitNeck(pos, this.maps.face);
     if (name === 'top' && !this.maps.face) pos.set(this.arr('top.plain'));   // the collar has a different shape without the photo face
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('rest', new THREE.BufferAttribute(pos.slice(), 3));
@@ -288,9 +289,15 @@ export class Claudia {
     if (this.man.arrays[name + '.uv']) g.setAttribute('uv', new THREE.BufferAttribute(this.arr(name + '.uv'), 2));
     if (this.man.arrays[name + '.bind']) g.setAttribute('trim', new THREE.BufferAttribute(this.arr(name + '.bind'), 1));
     if (this.man.arrays[name + '.ao']) g.setAttribute('ao', new THREE.BufferAttribute(Float32Array.from(this.arr(name + '.ao'), v => v / 255), 1));
+    if (name === 'body') {
+      // one buffer for the last three values: WebGPU allows only eight per mesh. under2 is inside the bra and briefs, z the shadow with nothing worn
+      const under2 = this.arr('body.base'), bare = this.arr('body.bare'), extra = new Float32Array(bare.length * 3);
+      for (let i = 0; i < bare.length; i++) extra.set([under2[i * 2], under2[i * 2 + 1], bare[i] / 255], i * 3);
+      g.setAttribute('under', new THREE.BufferAttribute(this.arr('body.under'), 3)); g.setAttribute('extra', new THREE.BufferAttribute(extra, 3));
+    }
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(this.arr(name + '.si')), 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Float32Array.from(this.arr(name + '.sw'), v => v / 255), 4));
-    if (name === 'body' || name === 'h_skin' || name === 'top') {
+    if (name === 'body' || name === 'h_skin' || name === 'top' || name === 'bra') {
       // Keep the collar circular when the clavicles move. Fade back to
       // the original weights toward the shoulders and upper neck.
       const neck = this.skeleton.bones.indexOf(this.bone.neck);
@@ -520,7 +527,12 @@ export class Claudia {
     this.uCoat = uniform(1);
     M.top.opacityNode = select(abs(rest.x).greaterThan(mix(float(.098), float(.080), smoothstep(1.05, 1.3, rest.y))).or(rest.z.lessThan(.03)).and(this.uCoat.greaterThan(.5)).or(rest.y.lessThan(1.045)), float(0), float(1)); M.top.alphaTest = .5;
     const hd = this.bone.handL.rest, fo = this.bone.foreL.rest.clone().sub(hd).normalize(), along = abs(rest.x).sub(hd.x).mul(fo.x).add(rest.y.sub(hd.y).mul(fo.y)).add(rest.z.sub(hd.z).mul(fo.z));
-    M.body.opacityNode = select(abs(rest.x).greaterThan(.125).and(along.greaterThan(.035)).or(abs(rest.x).lessThan(.3).and(rest.z.lessThan(.0)).and(rest.y.greaterThan(1.1)).and(rest.y.lessThan(1.478))).or(abs(rest.x).greaterThan(.088).and(abs(rest.x).lessThan(.3)).and(rest.z.lessThan(.035)).and(rest.y.greaterThan(1.34))).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.body.alphaTest = .5;
+    // her whole body is there; a garment hides the skin well inside it, only while it is worn
+    const cloth = attribute('under', 'vec3'), extra = attribute('extra', 'vec3'), worn = this.uWorn = uniform(new THREE.Vector3(1, 1, 1));
+    const hid = (field, on) => field.greaterThan(0).and(on.greaterThan(.5));
+    const covered = hid(cloth.x, worn.x).or(hid(cloth.y, worn.y)).or(hid(cloth.z, worn.z)).or(hid(extra.x, worn.x.oneMinus())).or(hid(extra.y, worn.y.oneMinus()));
+    M.body.opacityNode = select(covered, float(0), float(1)).mul(select(abs(rest.x).greaterThan(.125).and(along.greaterThan(.035)).or(abs(rest.x).lessThan(.3).and(rest.z.lessThan(.0)).and(rest.y.greaterThan(1.1)).and(rest.y.lessThan(1.478))).or(abs(rest.x).greaterThan(.088).and(abs(rest.x).lessThan(.3)).and(rest.z.lessThan(.035)).and(rest.y.greaterThan(1.34))).and(this.uCoat.greaterThan(.5)), float(0), float(1))); M.body.alphaTest = .5;
+    M.base = new THREE.MeshPhysicalNodeMaterial({ color: 0x8b8d93, roughness: .85, specularIntensity: .4, side: THREE.DoubleSide });
     M.pants = new THREE.MeshPhysicalNodeMaterial({ roughness: .82, specularIntensity: .5, side: THREE.DoubleSide });
     // black stretch shorts: matt jersey, a narrow turned edge, one seam down the front and back
     const mid = smoothstep(.0011, .0002, abs(rest.x)).mul(smoothstep(.0012, .0004, fwidth(rest.x)));
@@ -546,7 +558,13 @@ export class Claudia {
     M.shoes.roughnessNode = select(isSock, float(.93), select(trim.greaterThan(1.5), float(.85), select(trim.greaterThan(.5), float(.62), float(.46))));
     M.shoes.normalNode = mix(normalView, bump(kSock.mul(.00012), float(1)), smoothstep(2.4, 2.6, trim)).normalize();
     M.clay = new THREE.MeshPhysicalNodeMaterial({ roughness: .3, clearcoat: .8, clearcoatRoughness: .12 }); M.clay.colorNode = color(face ? 0xdc6a2c : 0xf08a1c); if (face) { M.clay.roughness = .55; M.clay.clearcoat = .15; }
-    for (const m of [M.skin, M.body, M.top, M.pants, M.shoes]) shut(m, m === M.skin || m === M.body ? .38 : .55); shut(M.coat, .5); shut(M.mouth, .3); shut(M.gums, .3); shut(M.teeth, .3);
+    // contact shadows on her skin: the clothed set by height while that garment is worn, the bare set otherwise
+    const tankAt = smoothstep(1.13, 1.19, rest.y), shoeAt = smoothstep(.36, .30, rest.y);
+    const clothed = mix(mix(worn.y, worn.x, tankAt), worn.z, shoeAt);
+    M.body.aoNode = mix(attribute('extra', 'vec3').z, ao, clothed);
+    M.body.colorNode = vec4(M.body.colorNode.rgb.mul(mix(float(.62), float(1), smoothstep(.0, .62, M.body.aoNode))), 1);
+    M.base.aoNode = ao; M.base.colorNode = color(0x8b8d93).mul(mix(float(.55), float(1), smoothstep(.0, .62, ao)));
+    for (const m of [M.skin, M.top, M.pants, M.shoes]) shut(m, m === M.skin ? .38 : .55); shut(M.coat, .5); shut(M.mouth, .3); shut(M.gums, .3); shut(M.teeth, .3);
   }
 
   makeMeshes() {
@@ -556,7 +574,7 @@ export class Claudia {
     this.skinned('h_gums', M.gums, { cast: false }); this.skinned('h_teeth', M.teeth, { cast: false });
     this.skinned('h_tear', M.tear, { cast: false, receive: false });
     this.skinned('h_lash', M.lash, { cast: false, receive: false });
-    this.skinned('top', M.top, { cast: false }); this.skinned('pants', M.pants); this.skinned('shoes', M.shoes); this.skinned('coat', M.coat);
+    this.skinned('bra', M.base, { cast: false }); this.skinned('briefs', M.base, { cast: false }); this.skinned('top', M.top, { cast: false }); this.skinned('pants', M.pants); this.skinned('shoes', M.shoes); this.skinned('coat', M.coat);
     // eyeballs turn about their own centres
     this.eyes = ['L', 'R'].map((s, k) => {
       const c = this.man.eyes.c[k], p = this.arr('h_eye' + s + '.p').slice();
@@ -1065,7 +1083,7 @@ export class Claudia {
 
   legs() {
     const P = n => new THREE.Vector3().setFromMatrixPosition(this.bone[n].matrixWorld), out = [];
-    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; out.push([h, k, .101, .114], [k, f, .114, .112]); }
+    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; out.push([h, k, .112, .114], [k, f, .114, .112]); }
     return out;
   }
 
@@ -1073,14 +1091,20 @@ export class Claudia {
     const { C, R, U, c, r } = this.sk, w = (t) => [-.5 * t ** 3 + t * t - .5 * t, 1.5 * t ** 3 - 2.5 * t * t + 1, -1.5 * t ** 3 + 2 * t * t + .5 * t, .5 * t ** 3 - .5 * t * t];
     const q0 = this.sk.smooth ??= new Float32Array(p.length); q0.set(p);
     for (let n = 0; n < 3; n++) for (let j = 1; j < R; j++) for (let i = 1, o = (j * C + 1) * 3, prev = q0.slice(j * C * 3, j * C * 3 + 3); i < C - 1; i++, o += 3) for (let a = 0; a < 3; a++) { const v = q0[o + a]; q0[o + a] = .5 * v + .25 * (prev[a] + q0[o + 3 + a]); prev[a] = v; }
+    // ironing may only move cloth outward: inward would undo the sim's clearance from her legs and shorts
+    let mx = 0, mz = 0; for (let i = 0; i < C; i++) { mx += p[i * 3] / C; mz += p[i * 3 + 2] / C; }
+    for (let o = C * 3; o < p.length; o += 3) {
+      const x = q0[o] - mx, z = q0[o + 2] - mz, k = Math.hypot(p[o] - mx, p[o + 2] - mz) / (Math.hypot(x, z) || 1);
+      if (k > 1) { q0[o] = mx + x * k; q0[o + 2] = mz + z * k; }
+    }
     p = q0;
     const W = [0, 1, 2].map(k => w(k / U)), tmp = this.sk.tmp ??= new Float32Array(R * c * 3), cl = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
     for (let j = 0; j < R; j++) for (let i = 0; i < c; i++) { const q = i / U | 0, k = W[i % U], o = (j * c + i) * 3; for (let a = 0; a < 3; a++) tmp[o + a] = k[0] * p[(j * C + cl(q - 1, C)) * 3 + a] + k[1] * p[(j * C + q) * 3 + a] + k[2] * p[(j * C + cl(q + 1, C)) * 3 + a] + k[3] * p[(j * C + cl(q + 2, C)) * 3 + a]; }
     for (let j = 0; j < r; j++) { const q = j / U | 0, k = W[j % U], r0 = cl(q - 1, R) * c, r1 = q * c, r2 = cl(q + 1, R) * c, r3 = cl(q + 2, R) * c; for (let i = 0; i < c * 3; i++) out[j * c * 3 + i] = k[0] * tmp[r0 * 3 + i] + k[1] * tmp[r1 * 3 + i] + k[2] * tmp[r2 * 3 + i] + k[3] * tmp[r3 * 3 + i]; }
     // soft godets: nothing at the waist or the front edges, deepest at the hem
     let cx = 0, cz = 0; for (let i = 0; i < C; i++) { cx += p[i * 3] / C; cz += p[i * 3 + 2] / C; }
-    for (let j = 1; j < r; j++) { const depth = .017 * smooth(.08, 1, j / (r - 1)); for (let i = 0; i < c; i++) {
-      const u = i / (c - 1), o = (j * c + i) * 3, x = out[o] - cx, z = out[o + 2] - cz, k = depth * smooth(0, .08, u) * smooth(1, .92, u) * (.35 + Math.sin(u * Math.PI * 16 + .8 * Math.sin(u * Math.PI * 4))) / (Math.hypot(x, z) || 1);
+    for (let j = 1; j < r; j++) { const depth = .012 * smooth(.08, 1, j / (r - 1)); for (let i = 0; i < c; i++) {
+      const u = i / (c - 1), o = (j * c + i) * 3, x = out[o] - cx, z = out[o + 2] - cz, k = depth * smooth(0, .08, u) * smooth(1, .92, u) * (1 + Math.sin(u * Math.PI * 16 + .8 * Math.sin(u * Math.PI * 4))) / (Math.hypot(x, z) || 1);
       out[o] += x * k; out[o + 2] += z * k;
     } }
   }
@@ -1103,6 +1127,14 @@ export class Claudia {
     r.set(P[a * 3] * (1 - t) + P[b * 3] * t, P[a * 3 + 1] * (1 - t) + P[b * 3 + 1] * t, P[a * 3 + 2] * (1 - t) + P[b * 3 + 2] * t);
   }
 
+  // Set parts.top, parts.pants or parts.shoes invisible to take it off: the skin under it and the base layer follow.
+  layers() {
+    const P = this.parts, body = P.body.visible;
+    this.uWorn.value.set(+P.top.visible, +P.pants.visible, +P.shoes.visible);
+    P.bra.visible = body && !P.top.visible; P.briefs.visible = body && !P.pants.visible;
+    return P.shoes.visible ? 0 : SOLE;   // barefoot she stands on the floor, not on the platform soles
+  }
+
   pose(dt) {
     const names = this.mot.bones, T = this._t ??= { a: names.map(() => new THREE.Quaternion()), b: names.map(() => new THREE.Quaternion()), ra: new THREE.Vector3(), rb: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), w: new THREE.Quaternion() };
     this.time += dt; const c = this.mot.clips[this.clip];
@@ -1114,7 +1146,7 @@ export class Claudia {
       this.sample(this.prev.clip, this.prev.time, T.b, T.rb); T.a.forEach((q, i) => q.copy(T.b[i].slerp(q, w))); T.ra.lerpVectors(T.rb, T.ra, w); sp = this.mot.clips[this.prev.clip].speed * (1 - w) + sp * w;
     }
     this.speed = this.frozen ? 0 : sp;
-    names.forEach((n, i) => this.bone[n].quaternion.copy(T.a[i])); this.bone.hips.position.copy(T.ra); this.bone.hips.position.y += this.lift ??= this.hipRest.y - (this.hipRest.y - .036);
+    const drop = this.layers(); names.forEach((n, i) => this.bone[n].quaternion.copy(T.a[i])); this.bone.hips.position.copy(T.ra); this.bone.hips.position.y -= drop; this.bone.hips.position.y += this.lift ??= this.hipRest.y - (this.hipRest.y - .036);
     // breathing
     const br = Math.sin(this.clock * 1.55) * .008; T.q.setFromEuler(T.e.set(-br, 0, 0)); this.bone.chest.quaternion.multiply(T.q);
     // forearm twist is shared between wrist and forearm
@@ -1135,7 +1167,7 @@ export class Claudia {
       this.bone[n].quaternion.setFromAxisAngle(T.v.fromArray(this.mot.curl[n]), -a);
       if (k === 1) this.bone[n].quaternion.premultiply(this.gather(f, s, open, rest));
     }
-    if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); }
+    if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); this.bone.hips.position.y -= drop; }
   }
 
   // The mocap rolls the neck while the head is held level, so the neck cylinder
