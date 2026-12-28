@@ -153,3 +153,10 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - Rounds past the second drift. The front face is at about the noise level of the landmarks.
 - **Do not merge the micro-fit:** it moves the side view off the sheet's profile portrait. Outline error, sheet px: under chin 0.23 to 0.98, nose tip 0.31 to 0.39, all 0.24 to 0.46 (`scoring/check_profile.py`, camera refitted for `HEAD = .87`; the one in `tuned_profile.json` is stale).
 - A second depth fit on face-only 16-bit MoGe maps was dropped too. Moving the nose tip 4 mm changes the map by only 0.6 to 1.2% of face depth (crop noise 0.9%), so the maps mostly read the photo texture, not the shape. The fit moved the nose off the profile (bridge 0.21 to 0.49).
+
+## Neck outline against her sheet (28 December)
+
+- The neck was 12-32 sheet px narrower than the sheet's and sat about 14 px to picture right. `neckSide` in `app/claudia.js` (mirrored in `fit_neck`) now moves each side by rest height, up to 14 mm on picture left. Traced edges are within about 7 px from the jaw to the collar. Sideways only, so the profile is unchanged.
+- The dark strip on the side of the neck under the jaw is the hair's shadow, not the texture: it stayed with the albedo replaced by plain skin colour.
+- The face micro-fit above was taken out of the app again (it made the profile worse). `scoring/tune_face.py` and the findings stay.
+

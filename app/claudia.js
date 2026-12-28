@@ -1,7 +1,6 @@
 // Claudia: a rigged, simulated character for three.js WebGPU.
 // Face: USC ICT-FaceKit fitted to her reference sheet. Body: MakeHuman. Motion: CMU mocap.
 import * as THREE from 'three/webgpu';
-import { FACE_FIT } from './face-fit.js';
 import { Fn, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceIndex, instancedArray, int, ivec2, Loop, max, mix, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionView, positionWorld, pow, select, sin, smoothstep, sqrt, step, textureLoad, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4, length, abs, cos, exp, faceDirection, If, normalWorld } from 'three/tsl';
 
 const TYPES = { float32: Float32Array, uint32: Uint32Array, uint16: Uint16Array, int16: Int16Array, uint8: Uint8Array };
@@ -160,23 +159,6 @@ function shapeLowerFace(p, { chin, jaw, mouth }) {
 }
 const LOWER_Y = [1.595, 1.581, 1.566, 1.555, 1.540];
 
-// Millimetre corrections to the face in photoFace mode, fitted to the front portrait by
-// scoring/tune_face.py; live via claudia.setFaceFitParams(). Each entry is a centre in rest space
-// (metres) and the movement it carries (millimetres), fading as a Gaussian FACE_FIT.width metres wide.
-function shapeFace(p, { width, points }) {
-  for (let i = 0; i < p.length; i += 3) {
-    const x = p[i], y = p[i + 1], z = p[i + 2];
-    if (y < 1.52 || y > 1.72 || z < .04 || Math.abs(x) > .08) continue;
-    let dx = 0, dy = 0, dz = 0;
-    for (const [cx, cy, cz, mx, my, mz] of points) {
-      const k = Math.exp(-((x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2) / (2 * width * width));
-      dx += k * mx; dy += k * my; dz += k * mz;
-    }
-    const fade = smooth(1.520, 1.540, y) * smooth(1.72, 1.70, y) * smooth(.04, .07, z) / 1000;
-    p[i] += dx * fade; p[i + 1] += dy * fade; p[i + 2] += dz * fade;
-  }
-}
-
 // Clavicle outline, shaped after fitNeck so the collar fit cannot flatten it.
 // Ridge, the hollow above it, the notch and the lower sternocleidomastoid, on the skin the tank leaves open.
 const CLAVICLE = { ridge: .0039, hollow: .0035, notch: .0024, below: .0011, scm: .0010, yc: 1.4805, slope: -.03, curve: .08, wr: .0065, hoff: .010, hw: .0075, on: 1 };
@@ -237,9 +219,19 @@ function fitNeck(points, photoFace) {
     // Her sheet's neck tucks in under the jaw and curves out into the shoulders. Sideways only, so the profile stays.
     const side = Math.abs(points[i]);
     points[i] += Math.sign(points[i]) * NECK_FLARE * Math.exp(-(((y - 1.498) / .017) ** 2)) * smooth(.022, .052, side) * smooth(.11, .05, side) * smooth(.097, .074, z);
+    // Each side traced against her sheet's neck at its own height: her left and right are not mirror images there.
+    if (photoFace) points[i] += Math.sign(points[i]) * neckSide(y, points[i] > 0) * smooth(.022, .048, side) * smooth(.12, .07, side) * smooth(.097, .074, z);
   }
 }
 const NECK_FLARE = .028;   // each side at the base of the neck; fit_neck in pipeline/clothes.py matches
+// Outward metres by rest height, for picture left (x < 0) and picture right.
+const NECK_Y = [1.470, 1.495, 1.502, 1.511, 1.520, 1.529, 1.539, 1.556];
+const NECK_LEFT = [0, .011, .014, .013, .011, .007, .004, 0];
+const NECK_RIGHT = [0, -.003, 0, -.002, -.0015, -.002, -.007, 0];
+function neckSide(y, right) {
+  const table = right ? NECK_RIGHT : NECK_LEFT, i = NECK_Y.findIndex(knot => knot > y);
+  return i <= 0 ? 0 : table[i - 1] + (table[i] - table[i - 1]) * smooth(NECK_Y[i - 1], NECK_Y[i], y);
+}
 
 export class Claudia {
   constructor(renderer) {
@@ -261,7 +253,6 @@ export class Claudia {
     this.eyeUniforms = null;
     this.profileParams = structuredClone(PHOTO_PROFILE_DEFAULTS);
     this.lowerFaceParams = { ...LOWER_FACE_DEFAULTS };
-    this.faceFit = structuredClone(FACE_FIT);
     this.hairParams = structuredClone(PHOTO_HAIR_DEFAULTS);
     this.lights = { dir: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)), col: [0, 1, 2].map(() => new THREE.Vector3(1, 1, 1)) };
   }
@@ -649,7 +640,6 @@ export class Claudia {
       this.fitSideOutline(base);
     } else this.fitted = base.slice();
     shapeLowerFace(base, this.lowerFaceParams);
-    if (this.maps.face) shapeFace(base, this.faceFit);
     fitNeck(base, this.maps.face);
     this.base = base; this.cur = base.slice(); this.shapes = {};
     for (const [name, mx, len] of this.man.shapes) this.shapes[name] = { i: this.arr('x_' + name + '.i'), d: this.arr('x_' + name + '.d'), k: mx / 32767, len };
@@ -752,11 +742,6 @@ export class Claudia {
     this.reshape();
   }
 
-  setFaceFitParams(patch = {}) {
-    Object.assign(this.faceFit, structuredClone(patch));
-    this.reshape();
-  }
-
   setLowerFaceParams(patch = {}) {
     Object.assign(this.lowerFaceParams, patch);
     this.reshape();
@@ -765,9 +750,7 @@ export class Claudia {
   reshape() {
     const base = this.fitted.slice();
     if (this.maps.face) this.fitSideOutline(base);
-    shapeLowerFace(base, this.lowerFaceParams);
-    if (this.maps.face) shapeFace(base, this.faceFit);
-    fitNeck(base, this.maps.face);
+    shapeLowerFace(base, this.lowerFaceParams); fitNeck(base, this.maps.face);
     this.base = base; this.applied = null; this.face(0);
     if (this.hairBuffer) {
       this.hairBuffer.array.set(this.hairRest()); this.hairBuffer.needsUpdate = true;
