@@ -103,3 +103,9 @@ All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-cl
 - Profile outline error 0.25 to 0.26 px. SFace, mean of 7 small shifts: 0.739 to 0.726 with `?photoFace`, 0.370 to 0.343 without.
 - Not fixed: the bottom of the chin sits about 2 mm low and keeps a slight knob. Raising it fixed the front but moved the under-chin profile by up to 2 px.
 - MediaPipe's irises wander by a pixel or two between renders, so absolute chin gaps are only good to about 4%. Changes are steadier, because before and after share one alignment.
+
+## Frozen pose on the floor (issue #40)
+The frozen pose (Compare with her sheet, and `tests/body.mjs`) reset the hips and spine but kept the mocap legs, so she leaned with her feet in the air. The legs now go back to rest too. Compare: `progress/15-frozen-feet.jpg` (before, after, live Stand).
+- Lowest point under each foot, left and right. Sneakers: 73 and 27 mm before, 0 and 0 after (live Stand -4 and 2). Barefoot: 83 and 36 mm before, 0.6 and 0.6 after (live 3 and 8).
+- Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8` (add `--hide=shoes` for barefoot, `--clip=idle --at=.6` for live Stand). It prints `clearanceMm`.
+- The Compare view's picture is unchanged, pixel for pixel: the legs are out of frame.
