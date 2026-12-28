@@ -1119,8 +1119,9 @@ export class Claudia {
     // relaxed hands
     const open = this.open = damp(this.open ?? 0, { wave: 1, shrug: .6, talk: .35, dance: .3 }[this.clip] ?? 0, 6, dt || 1);
     for (const s of 'LR') for (let f = 1; f <= 5; f++) for (let k = 1; k <= 3; k++) {
-      const n = `f${f}${k}${s}`, a = f === 1 ? [.10, .14, .20][k - 1] : ([.26, .42, .30][k - 1] + (f - 2) * .055) * (1 - open * .85) + .03 * Math.sin(this.clock * .9 + f);
-      this.bone[n].quaternion.setFromAxisAngle(T.v.fromArray(this.mot.curl[n]), a * (this.curlSign ?? 1));
+      // a bends towards the palm; the mocap data's curl axes turn the other way. The thumb's root leans in beside the hand.
+      const n = `f${f}${k}${s}`, a = f === 1 ? [-.10, .06, .10][k - 1] : ([.10, .20, .12][k - 1] + (f - 2) * .04) * (1 - open * .85) + .02 * Math.sin(this.clock * .9 + f);
+      this.bone[n].quaternion.setFromAxisAngle(T.v.fromArray(this.mot.curl[n]), -a);
       if (k === 1) this.bone[n].quaternion.premultiply(this.gather(f, s, open));
     }
     if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); }
