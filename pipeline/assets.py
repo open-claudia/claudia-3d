@@ -101,7 +101,11 @@ def put(name,arr,dt):
 def skin4(W):
     i=np.argsort(-W,1)[:,:4];w=np.take_along_axis(W,i,1);w/=w.sum(1,keepdims=True);q=np.round(w*255).astype(int);q[:,0]+=255-q.sum(1);return i.astype(np.uint8),q.astype(np.uint8)
 MESH={}
+exec(open('shape.py').read())
 def mesh(name,V,T,W,uv=None,extra=None,N=None):
+    if not name.startswith('h_'):   # everything below the neck takes her proportions
+        if name=='top':V=follow_collar(V,True);extra={**extra,'plain':follow_collar(extra['plain'],False)}
+        else:V=shape(V,W)
     MESH[name]=(np.array(V,float),np.array(T));put(name+'.p',V,'float32');put(name+'.i',T,'uint32')
     if W is not None:
         i,w=skin4(W);put(name+'.si',i,'uint8');put(name+'.sw',w,'uint8')
@@ -146,7 +150,7 @@ import subprocess,sys;subprocess.run([sys.executable,'hair.py'],check=True)
 hz=np.load('hair.npz');Y=hz['Y']+[0,NECK,0];lo,hi=Y.min((0,1)),Y.max((0,1));put('hair.p',np.round((Y-lo)/(hi-lo)*65535),'uint16');put('hair.a',np.stack([hz['layer']*255,hz['streak']*255,np.random.default_rng(1).random(len(Y))*255,hz['bang']*255],1),'uint8')
 man['hair']={'n':len(Y),'k':Y.shape[1],'lo':lo.tolist(),'hi':hi.tolist(),'clip':(hz['clip']+[0,NECK,0]).tolist(),'clipn':hz['clipn'].tolist()}
 exec(open('ao.py').read())
-rest=rest.copy();rest[ix['head'],1]+=NECK
+rest=shape_joints(rest);rest[ix['head'],1]+=NECK
 man['cam']={'pos':eye.tolist(),'up':Rm.inv().apply([0,1,0]).tolist(),'fwd':Rm.inv().apply([0,0,-1]).tolist(),'focal':float(np.exp(c2[3])*D_),'cx':float(c2[4]*100),'cy':float(-c2[5]*100),'w':899,'h':1123}
 man['bones']=[[n,int(p),np.round(r,5).tolist()] for n,p,r in zip(names,b['par'],rest)]
 open('../app/assets/claudia.bin','wb').write(blob);json.dump(man,open('../app/assets/claudia.json','w'),separators=(',',':'));print('bin MB',len(blob)/1e6)

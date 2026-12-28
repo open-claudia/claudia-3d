@@ -109,3 +109,10 @@ The frozen pose (Compare with her sheet, and `tests/body.mjs`) reset the hips an
 - Lowest point under each foot, left and right. Sneakers: 73 and 27 mm before, 0 and 0 after (live Stand -4 and 2). Barefoot: 83 and 36 mm before, 0.6 and 0.6 after (live 3 and 8).
 - Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8` (add `--hide=shoes` for barefoot, `--clip=idle --at=.6` for live Stand). It prints `clearanceMm`.
 - The Compare view's picture is unchanged, pixel for pixel: the legs are out of frame.
+
+## Proportions below the neck (issue #42)
+`pipeline/shape.py` reshapes the finished rest-pose body, garments, skirt anchors and arm joints in one pass, so layers keep their spacing. Compare: `progress/16-proportions-*.jpg`.
+- Shoulders and arms move out 16 mm a side, the trapezius rises up to 9 mm, the waist is up to 7.5% wider and 3.5% deeper, the hips 3% wider, and the thighs, calves and arms have some taper. Leg lengths and joint heights are unchanged.
+- The head, hair, neck join and camera are unchanged. The neck's width and length stay with issue #27.
+- The page reshapes the collar skin at runtime (`fitNeck`) but not the tank, so the tank follows the skin as drawn (`follow_collar`). Moving it like the other garments let skin poke through the right strap.
+- Reproduce on main and on this change: `node tests/body.mjs out.jpg` with `--wear=coat`, `--hide=top,pants,socks,shoes`, or `--clip=walk|wave --at=1.4`; `node tests/render.mjs out.jpg --photo-face` for the split view.

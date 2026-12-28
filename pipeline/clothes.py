@@ -369,5 +369,5 @@ mesh('jacket',np.concatenate(VJ),np.concatenate(TJ),np.concatenate(WJ),extra={'b
 NC=57
 X=resamp(np.c_[CV[hr],CW[hr]],NC);
 if X[0,0]>X[-1,0]:X=X[::-1]
-i4,w4=skin4(X[:,3:]);put('skirt.p',X[:,:3],'float32');put('skirt.si',i4,'uint8');put('skirt.sw',w4,'uint8');man['skirt']={'cols':NC,'rows':17,'len':.50}
+i4,w4=skin4(X[:,3:]);put('skirt.p',shape(X[:,:3],X[:,3:]),'float32');put('skirt.si',i4,'uint8');put('skirt.sw',w4,'uint8');man['skirt']={'cols':NC,'rows':17,'len':.50}
 print('skirt from',X[0,:3],'to',X[-1,:3])
