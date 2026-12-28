@@ -154,7 +154,7 @@ export function start(loop = true) {
   document.addEventListener('visibilitychange', () => { since = performance.now(); n = slow = quick = 0; });
   if (loop) renderer.setAnimationLoop(now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now; travel(dt); tick(dt); renderer.render(scene, camera);
-    if (!shown) { shown = true; $('wait').classList.add('gone'); setTimeout(() => $('wait').remove(), 600); since = now; n = 0; }
+    if (!shown) { shown = true; $('wait').classList.add('gone'); setTimeout(() => $('wait').remove(), 600); since = now; n = 0; return; }   // the first frame only starts the clock
     if (++n && now - since > 1000) {
       const fps = n * 1000 / (now - since); $('status').textContent = fps < 1 ? engine : `${engine}, ${Math.round(fps)} frames a second`; n = 0; since = now;
 if (document.hidden) return;
