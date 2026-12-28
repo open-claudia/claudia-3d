@@ -290,10 +290,10 @@ export class Claudia {
     if (this.man.arrays[name + '.bind']) g.setAttribute('trim', new THREE.BufferAttribute(this.arr(name + '.bind'), 1));
     if (this.man.arrays[name + '.ao']) g.setAttribute('ao', new THREE.BufferAttribute(Float32Array.from(this.arr(name + '.ao'), v => v / 255), 1));
     if (name === 'body') {
-      // one buffer for the last three values: WebGPU allows only eight per mesh. under2 is inside the bra and briefs, z the shadow with nothing worn
-      const under2 = this.arr('body.base'), bare = this.arr('body.bare'), extra = new Float32Array(bare.length * 3);
-      for (let i = 0; i < bare.length; i++) extra.set([under2[i * 2], under2[i * 2 + 1], bare[i] / 255], i * 3);
-      g.setAttribute('under', new THREE.BufferAttribute(this.arr('body.under'), 3)); g.setAttribute('extra', new THREE.BufferAttribute(extra, 3));
+      // two buffers of four: WebGPU allows only eight per mesh. under: inside the tank, shorts, bra, briefs. extra: inside the socks, shoes, trousers, and the shadow with nothing worn
+      const legs = this.arr('body.legs'), bare = this.arr('body.bare'), extra = new Float32Array(bare.length * 4);
+      for (let i = 0; i < bare.length; i++) extra.set([legs[i * 3], legs[i * 3 + 1], legs[i * 3 + 2], bare[i] / 255], i * 4);
+      g.setAttribute('under', new THREE.BufferAttribute(this.arr('body.under'), 4)); g.setAttribute('extra', new THREE.BufferAttribute(extra, 4));
     }
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Uint16Array.from(this.arr(name + '.si')), 4));
     g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Float32Array.from(this.arr(name + '.sw'), v => v / 255), 4));
@@ -509,8 +509,9 @@ export class Claudia {
     // cloth
     const weave = (f) => sin(rest.x.mul(f)).mul(sin(rest.y.mul(f)));
     const calm = f => clamp(float(1.6).sub(fwidth(rest.x.mul(f)).add(fwidth(rest.y.mul(f)))), 0, 1);
-    this.tint = { top: uniform(new THREE.Color(0xf0f5f8)), pants: uniform(new THREE.Color(0x17181b)), coat: uniform(new THREE.Color(0x59636b)), streak: uniform(new THREE.Color(0xd97757)), hair: uniform(new THREE.Color(0x110f12)) };
+    this.tint = { top: uniform(new THREE.Color(0xf0f5f8)), pants: uniform(new THREE.Color(0x17181b)), coat: uniform(new THREE.Color(0x59636b)), jacket: uniform(new THREE.Color(0x33465c)), trousers: uniform(new THREE.Color(0x8f897c)), base: uniform(new THREE.Color(0x8b8d93)), streak: uniform(new THREE.Color(0xd97757)), hair: uniform(new THREE.Color(0x110f12)) };
     const trim = attribute('trim', 'float');
+    const heatherFine = p => mx_noise_float(p.mul(vec3(700, 500, 700))).mul(clamp(float(1.4).sub(length(fwidth(p)).mul(900)), 0, 1)).mul(.09).add(1);
     // the fuzz on cloth catches light where it turns away from you
     const nap = k => pow(float(1).sub(clamp(abs(dot(normalView, normalize(positionView))), 0, 1)), 3).mul(k).add(1);
     // her tank: fine upright ribs wound round her with the uv, flat binding at the neck and arms (trim < 1), a stitched hem
@@ -524,21 +525,41 @@ export class Claudia {
     M.top.colorNode = this.tint.top.mul(mix(cross_.mul(.7), ribs, bound).mul(.5).sub(.5).mul(fit.rib_shade).add(1)).mul(sewn.mul(-.22).add(1));
     // no bump on the binding: it drew black specks along the edges
     M.top.normalNode = mix(normalView, bump(ribs.mul(fit.rib_depth).add(mx_noise_float(rest.mul(vec3(30, 13, 30))).mul(.0010)), float(1)), smoothstep(1.05, 1.2, trim)).normalize();
-    this.uCoat = uniform(1);
-    M.top.opacityNode = select(abs(rest.x).greaterThan(mix(float(.098), float(.080), smoothstep(1.05, 1.3, rest.y))).or(rest.z.lessThan(.03)).and(this.uCoat.greaterThan(.5)).or(rest.y.lessThan(1.045)), float(0), float(1)); M.top.alphaTest = .5;
+    this.uCoat = uniform(1); this.uJacket = uniform(0);
+    const coatOn = this.uCoat.greaterThan(.5), jacketOn = this.uJacket.greaterThan(.5);
+    // what either outer layer covers of the back and sides; the jacket stops at the waist
+    const behind = abs(rest.x).greaterThan(mix(float(.098), float(.080), smoothstep(1.05, 1.3, rest.y))).or(rest.z.lessThan(.03));
+    M.top.opacityNode = select(behind.and(coatOn).or(behind.or(abs(rest.x).greaterThan(.090)).and(rest.y.greaterThan(1.17)).and(jacketOn)).or(rest.y.lessThan(1.045)), float(0), float(1)); M.top.alphaTest = .5;
     const hd = this.bone.handL.rest, fo = this.bone.foreL.rest.clone().sub(hd).normalize(), along = abs(rest.x).sub(hd.x).mul(fo.x).add(rest.y.sub(hd.y).mul(fo.y)).add(rest.z.sub(hd.z).mul(fo.z));
     // her whole body is there; a garment hides the skin well inside it, only while it is worn
-    const cloth = attribute('under', 'vec3'), extra = attribute('extra', 'vec3'), worn = this.uWorn = uniform(new THREE.Vector3(1, 1, 1));
+    const cloth = attribute('under', 'vec4'), extra = attribute('extra', 'vec4');
+    const worn = this.uWorn = uniform(new THREE.Vector3(1, 1, 0)), feet = this.uFeet = uniform(new THREE.Vector2(1, 1));   // top, shorts, trousers; socks, shoes
     const hid = (field, on) => field.greaterThan(0).and(on.greaterThan(.5));
-    const covered = hid(cloth.x, worn.x).or(hid(cloth.y, worn.y)).or(hid(cloth.z, worn.z)).or(hid(extra.x, worn.x.oneMinus())).or(hid(extra.y, worn.y.oneMinus()));
-    M.body.opacityNode = select(covered, float(0), float(1)).mul(select(abs(rest.x).greaterThan(.125).and(along.greaterThan(.035)).or(abs(rest.x).lessThan(.3).and(rest.z.lessThan(.0)).and(rest.y.greaterThan(1.1)).and(rest.y.lessThan(1.478))).or(abs(rest.x).greaterThan(.088).and(abs(rest.x).lessThan(.3)).and(rest.z.lessThan(.035)).and(rest.y.greaterThan(1.34))).and(this.uCoat.greaterThan(.5)), float(0), float(1))); M.body.alphaTest = .5;
-    M.base = new THREE.MeshPhysicalNodeMaterial({ color: 0x8b8d93, roughness: .85, specularIntensity: .4, side: THREE.DoubleSide });
+    const covered = hid(cloth.x, worn.x).or(hid(cloth.y, worn.y)).or(hid(extra.z, worn.z)).or(hid(extra.x, feet.x)).or(hid(extra.y, feet.y))
+      .or(hid(cloth.z, worn.x.oneMinus())).or(hid(cloth.w, max(worn.y, worn.z).oneMinus()));
+    const sleeve = abs(rest.x).greaterThan(.125).and(along.greaterThan(.035));
+    const back = abs(rest.x).lessThan(.3).and(rest.z.lessThan(.0)).and(rest.y.greaterThan(1.1)).and(rest.y.lessThan(1.478));
+    const side = abs(rest.x).greaterThan(.088).and(abs(rest.x).lessThan(.3)).and(rest.z.lessThan(.035)).and(rest.y.greaterThan(1.34));
+    const inCoat = sleeve.or(back).or(side).and(coatOn);
+    const armpit = abs(rest.x).greaterThan(.10).and(abs(rest.x).lessThan(.21)).and(rest.y.greaterThan(1.22)).and(rest.y.lessThan(1.40));
+    const inJacket = sleeve.and(abs(rest.x).greaterThan(.2)).or(back.and(rest.y.greaterThan(1.17)).and(rest.y.lessThan(1.44))).or(side).or(armpit).and(jacketOn);
+    M.body.opacityNode = select(covered.or(inCoat).or(inJacket), float(0), float(1)); M.body.alphaTest = .5;
+    M.base = new THREE.MeshPhysicalNodeMaterial({ roughness: .85, specularIntensity: .4, side: THREE.DoubleSide });
     M.pants = new THREE.MeshPhysicalNodeMaterial({ roughness: .82, specularIntensity: .5, side: THREE.DoubleSide });
     // black stretch shorts: matt jersey, a narrow turned edge, one seam down the front and back
     const mid = smoothstep(.0011, .0002, abs(rest.x)).mul(smoothstep(.0012, .0004, fwidth(rest.x)));
     M.pants.opacityNode = select(rest.z.lessThan(-.02).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.pants.alphaTest = .5;
     M.pants.colorNode = this.tint.pants.mul(nap(.7)).mul(float(1).sub(max(mid.mul(.4), line(trim, 1.0, .05).mul(.35))));
     M.pants.normalNode = mix(normalView, bump(weave(2600).mul(calm(2600)).mul(.00004).add(mx_noise_float(rest.mul(vec3(13, 30, 13))).mul(.0011)), float(1)), smoothstep(.95, 1.1, trim)).normalize();
+    // straight cotton trousers, cut like the shorts
+    M.trousers = M.pants.clone();
+    M.trousers.opacityNode = select(rest.z.lessThan(-.02).and(rest.y.greaterThan(.86)).or(abs(rest.x).greaterThan(.09).and(rest.y.greaterThan(.99))).and(coatOn), float(0), float(1));
+    M.trousers.colorNode = this.tint.trousers.mul(nap(.5)).mul(heatherFine(rest)).mul(float(1).sub(max(mid.mul(.4), line(trim, 1.0, .05).mul(.35))));
+    // cropped cotton jacket with a darker ribbed band on each edge (trim 1); no bump on the band, which would speckle it
+    M.jacket = new THREE.MeshPhysicalNodeMaterial({ roughness: .86, specularIntensity: .4, side: THREE.DoubleSide });
+    const band = smoothstep(.4, .6, trim);
+    M.jacket.colorNode = this.tint.jacket.mul(heatherFine(rest)).mul(band.mul(-.25).add(1)).mul(select(faceDirection.greaterThan(0), float(1), float(.5)));
+    M.jacket.normalNode = mix(bump(mx_noise_float(rest.mul(vec3(24, 14, 24))).mul(.0024), float(1)), normalView, band).normalize();
     M.coat = new THREE.MeshPhysicalNodeMaterial({ roughness: .9, side: THREE.DoubleSide });
     // wool twill: diagonal yarns, a little uneven in colour, edges stitched
     const face2 = normalLocal.mul(normalLocal), yarn = (u, v) => { const p = u.mul(1500).add(v.mul(1700)); return sin(p).mul(clamp(float(1.5).sub(fwidth(p).mul(1.3)), 0, 1)); };
@@ -560,11 +581,11 @@ export class Claudia {
     M.clay = new THREE.MeshPhysicalNodeMaterial({ roughness: .3, clearcoat: .8, clearcoatRoughness: .12 }); M.clay.colorNode = color(face ? 0xdc6a2c : 0xf08a1c); if (face) { M.clay.roughness = .55; M.clay.clearcoat = .15; }
     // contact shadows on her skin: the clothed set by height while that garment is worn, the bare set otherwise
     const tankAt = smoothstep(1.13, 1.19, rest.y), shoeAt = smoothstep(.36, .30, rest.y);
-    const clothed = mix(mix(worn.y, worn.x, tankAt), worn.z, shoeAt);
-    M.body.aoNode = mix(attribute('extra', 'vec3').z, ao, clothed);
+    const clothed = mix(mix(max(worn.y, worn.z), worn.x, tankAt), max(feet.x, feet.y), shoeAt);
+    M.body.aoNode = mix(extra.w, ao, clothed);
     M.body.colorNode = vec4(M.body.colorNode.rgb.mul(mix(float(.62), float(1), smoothstep(.0, .62, M.body.aoNode))), 1);
-    M.base.aoNode = ao; M.base.colorNode = color(0x8b8d93).mul(mix(float(.55), float(1), smoothstep(.0, .62, ao)));
-    for (const m of [M.skin, M.top, M.pants, M.shoes]) shut(m, m === M.skin ? .38 : .55); shut(M.coat, .5); shut(M.mouth, .3); shut(M.gums, .3); shut(M.teeth, .3);
+    M.base.aoNode = ao; M.base.colorNode = this.tint.base.mul(mix(float(.55), float(1), smoothstep(.0, .62, ao)));
+    for (const m of [M.skin, M.top, M.pants, M.trousers, M.shoes]) shut(m, m === M.skin ? .38 : .55); shut(M.coat, .5); shut(M.jacket, .5); shut(M.mouth, .3); shut(M.gums, .3); shut(M.teeth, .3);
   }
 
   makeMeshes() {
@@ -574,7 +595,8 @@ export class Claudia {
     this.skinned('h_gums', M.gums, { cast: false }); this.skinned('h_teeth', M.teeth, { cast: false });
     this.skinned('h_tear', M.tear, { cast: false, receive: false });
     this.skinned('h_lash', M.lash, { cast: false, receive: false });
-    this.skinned('bra', M.base, { cast: false }); this.skinned('briefs', M.base, { cast: false }); this.skinned('top', M.top, { cast: false }); this.skinned('pants', M.pants); this.skinned('shoes', M.shoes); this.skinned('coat', M.coat);
+    this.skinned('bra', M.base, { cast: false }); this.skinned('briefs', M.base, { cast: false }); this.skinned('top', M.top, { cast: false }); this.skinned('pants', M.pants); this.skinned('shoes', M.shoes); this.skinned('socks', M.shoes); this.skinned('coat', M.coat);
+    this.skinned('trousers', M.trousers).visible = false; this.skinned('jacket', M.jacket).visible = false;
     // eyeballs turn about their own centres
     this.eyes = ['L', 'R'].map((s, k) => {
       const c = this.man.eyes.c[k], p = this.arr('h_eye' + s + '.p').slice();
@@ -1083,7 +1105,7 @@ export class Claudia {
 
   legs() {
     const P = n => new THREE.Vector3().setFromMatrixPosition(this.bone[n].matrixWorld), out = [];
-    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; out.push([h, k, .112, .114], [k, f, .114, .112]); }
+    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; const t = this.parts.trousers.visible ? .014 : 0; out.push([h, k, .112 + t, .114 + t], [k, f, .114 + t, .112 + t]); }
     return out;
   }
 
@@ -1127,11 +1149,27 @@ export class Claudia {
     r.set(P[a * 3] * (1 - t) + P[b * 3] * t, P[a * 3 + 1] * (1 - t) + P[b * 3 + 1] * t, P[a * 3 + 2] * (1 - t) + P[b * 3 + 2] * t);
   }
 
-  // Set parts.top, parts.pants or parts.shoes invisible to take it off: the skin under it and the base layer follow.
+  // Change what she wears; leave a key out to keep it. bottom is 'shorts', 'trousers' or null; outer is 'coat', 'jacket' or null.
+  dress({ top, bottom, socks, shoes, outer } = {}) {
+    const P = this.parts;
+    if (top !== undefined) P.top.visible = !!top;
+    if (bottom !== undefined) { P.pants.visible = bottom === 'shorts'; P.trousers.visible = bottom === 'trousers'; }
+    if (socks !== undefined) P.socks.visible = !!socks;
+    if (shoes !== undefined) P.shoes.visible = !!shoes;
+    if (outer !== undefined) this.wear(outer);
+    this.resetSim = true;
+  }
+
+  get outfit() {
+    const P = this.parts;
+    return { top: P.top.visible, bottom: P.pants.visible ? 'shorts' : P.trousers.visible ? 'trousers' : null, socks: P.socks.visible, shoes: P.shoes.visible, outer: P.coat.visible ? 'coat' : P.jacket.visible ? 'jacket' : null };
+  }
+
+  // The skin under a garment and the base layer follow from what is visible. The bra and briefs have no off switch of their own: she is never bare.
   layers() {
     const P = this.parts, body = P.body.visible;
-    this.uWorn.value.set(+P.top.visible, +P.pants.visible, +P.shoes.visible);
-    P.bra.visible = body && !P.top.visible; P.briefs.visible = body && !P.pants.visible;
+    this.uWorn.value.set(+P.top.visible, +P.pants.visible, +P.trousers.visible); this.uFeet.value.set(+P.socks.visible, +P.shoes.visible);
+    P.bra.visible = body && !P.top.visible; P.briefs.visible = body && !P.pants.visible && !P.trousers.visible;
     return P.shoes.visible ? 0 : SOLE;   // barefoot she stands on the floor, not on the platform soles
   }
 
@@ -1155,7 +1193,7 @@ export class Claudia {
       T.w.set(ax.x * d, ax.y * d, ax.z * d, q.w).normalize(); T.q.identity().slerp(T.w, .5); this.bone['twist' + s].quaternion.copy(T.q); h.quaternion.premultiply(T.q.invert());
     }
     // room for the coat between arm and hip
-    const ab = .13 * (this.parts.coat?.visible ? 1 : .45) * ({ idle: 1, talk: .8, walk: .9 }[this.clip] ?? .3); this.abduct = damp(this.abduct ?? ab, ab, 5, dt || 1);
+    const ab = .13 * (this.parts.coat?.visible ? 1 : this.parts.jacket?.visible ? .8 : .45) * ({ idle: 1, talk: .8, walk: .9 }[this.clip] ?? .3); this.abduct = damp(this.abduct ?? ab, ab, 5, dt || 1);
     this.bone.armL.quaternion.premultiply(T.q.setFromAxisAngle(T.v.set(0, 0, 1), this.abduct)); this.bone.armR.quaternion.premultiply(T.q.setFromAxisAngle(T.v.set(0, 0, 1), -this.abduct));
     // relaxed hands
     const open = this.open = damp(this.open ?? 0, { wave: 1, shrug: .6, talk: .35, dance: .3 }[this.clip] ?? 0, 6, dt || 1);
@@ -1312,7 +1350,7 @@ export class Claudia {
     if (reset) steps = Math.max(steps, 1);
     const head = (n, r, p) => this.ball[n].set(p.x, p.y, p.z, r);
     head(0, .083 * HEAD, at('head', 0, 1.69+.02 - h.y, .008 - h.z)); head(1, .080 * HEAD, at('head', 0, 1.683+.02 - h.y, .058 - h.z)); head(2, .058 * HEAD, at('head', 0, 1.60+.02 - h.y, .072 - h.z)); head(3, .052, at('neck', 0, .03, .0));
-    const co = this.parts.coat.visible ? .022 : 0; head(4, .070 + co, at('armL', -.03, .0, 0)); head(5, .070 + co, at('armR', .03, .0, 0)); head(6, .062 + co, at('neck', 0, -.03, .0));
+    const co = this.parts.coat.visible ? .022 : this.parts.jacket.visible ? .016 : 0; head(4, .070 + co, at('armL', -.03, .0, 0)); head(5, .070 + co, at('armR', .03, .0, 0)); head(6, .062 + co, at('neck', 0, -.03, .0));
     const a = new THREE.Vector3(), b = new THREE.Vector3(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1); last.decompose(a, qa, one); now.decompose(b, qb, one); one.setScalar(HEAD);
     for (let i = 1; i <= steps; i++) {
       const t = i / steps; U.compose(v.lerpVectors(a, b, t), qa.clone().slerp(qb, t), one); this.uTime.value += step;
@@ -1326,10 +1364,11 @@ export class Claudia {
     if (this.parts.skirt.visible && steps) { this.sk.p.set(this.sk.top, 0); const g = this.parts.skirt.geometry; this.refine(this.sk.p, g.attributes.position.array); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }
   }
 
-  // the coat hides what it covers, so sleeves never fight with the arms inside them
+  // the outer layer: 'coat', 'jacket' or nothing (true means the coat). It hides what it covers, so sleeves never fight with the arms inside them
   wear(on) {
-    this.parts.coat.visible = this.parts.skirt.visible = on; this.parts.top.castShadow = !on;
-    this.uCoat.value = on ? 1 : 0; this.resetSim = true;
+    const coat = on === true || on === 'coat', jacket = on === 'jacket';
+    this.parts.coat.visible = this.parts.skirt.visible = coat; this.parts.jacket.visible = jacket; this.parts.top.castShadow = !(coat || jacket);
+    this.uCoat.value = +coat; this.uJacket.value = +jacket; this.resetSim = true;
   }
 
   setLights(list) { list.forEach((l, i) => { this.lights.dir[i].copy(l.position).sub(l.target.position).normalize(); this.lights.col[i].set(l.color.r, l.color.g, l.color.b).multiplyScalar(l.intensity * (l.visible ? 1 : 0)); }); }
