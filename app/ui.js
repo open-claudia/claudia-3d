@@ -148,11 +148,14 @@ export function start(loop = true) {
   let last = performance.now(), n = 0, since = last, slow = 0, quick = 0, dropped = false, shown = false;
   const engine = C.gpu ? 'WebGPU, hair simulated on the graphics card' : 'WebGL 2 fallback, hair styled but not simulated';
   $('status').textContent = engine;
+  if (!C.gpu && $('line').value === $('line').defaultValue) $('line').value = "Hi, I'm Claudia. My hair is styled here, but it isn't being simulated.";
+  // a hidden tab draws nothing, so time the next reading from when it comes back
+  document.addEventListener('visibilitychange', () => { since = performance.now(); n = slow = quick = 0; });
   if (loop) renderer.setAnimationLoop(now => {
     const dt = Math.min(.1, (now - last) / 1000); last = now; travel(dt); tick(dt); renderer.render(scene, camera);
     if (!shown) { shown = true; $('wait').classList.add('gone'); setTimeout(() => $('wait').remove(), 600); since = now; n = 0; }
     if (++n && now - since > 1000) {
-      const fps = n * 1000 / (now - since); $('status').textContent = `${engine}, ${Math.round(fps)} frames a second`; n = 0; since = now;
+      const fps = n * 1000 / (now - since); $('status').textContent = fps < 1 ? engine : `${engine}, ${Math.round(fps)} frames a second`; n = 0; since = now;
 if (document.hidden) return;
       // draw as finely as this machine can keep up with: more pixels than the screen has, if there is room
       slow = fps < 40 ? slow + 1 : 0; quick = fps > 55 ? quick + 1 : 0;
