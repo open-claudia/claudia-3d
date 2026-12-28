@@ -434,6 +434,12 @@ export class Claudia {
         albedo = albedo.mul(upperBand.mul(upperSpan).mul(outerBias).mul(eu.upperLinerDark.negate()).add(1));
       }
     }
+    // Her photo covers only the middle of the face. Carry the freckles on over the outer cheeks, as on her sheet.
+    if (face) {
+      const off = abs(rest.x), flank = smoothstep(.034, .048, off).mul(smoothstep(.070, .082, off).oneMinus()).mul(smoothstep(1.545, 1.575, rest.y)).mul(smoothstep(1.648, 1.672, rest.y).oneMinus()).mul(smoothstep(0, .02, rest.z));
+      const spots = smoothstep(.22, .50, mx_noise_float(rest.mul(440))).add(smoothstep(.34, .60, mx_noise_float(rest.mul(270).add(7.3)))).mul(mx_noise_float(rest.mul(90)).mul(.5).add(.9));
+      albedo = albedo.mul(mix(vec3(1), vec3(.88, .69, .55), clamp(spots, 0, 1).mul(flank).mul(.75)));
+    }
     M.skin = new THREE.MeshPhysicalNodeMaterial({ metalness: 0, specularIntensity: .62, ior: 1.42 });
     // the soft plane under her jaw turns away from the light, which is what draws the chin
     const under = smoothstep(-.15, -.75, normalLocal.y).mul(smoothstep(1.556, 1.535, rest.y)), neck = smoothstep(1.475, 1.53, rest.y).mul(smoothstep(.092, .066, rest.z)).mul(smoothstep(1.575, 1.55, rest.y));

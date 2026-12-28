@@ -170,3 +170,7 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - `?chest=stitch` lays the lower edge of the head's skin on the body (`stitchCollar`), eases its normals into the body's, and fades the neck's paint over twice the height.
 - `?chest=photo` is that plus her sheet's chest as a tone-ratio texture (`scoring/make_chest.py` makes `app/assets/photo-chest.png`), placed by a mapping read off a render banded by rest height. It looked closest to the sheet; the collarbone height field runs at 40% under it.
 
+## Outer cheek freckles (28 December)
+
+- The photo face covers only the middle of the face, so the outer cheeks were bare. With the photo face, `M.skin` now speckles them procedurally (0.035 to 0.08 either side, rest height 1.545 to 1.67).
+
