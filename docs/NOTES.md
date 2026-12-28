@@ -119,3 +119,8 @@ The frozen pose (Compare with her sheet, and `tests/body.mjs`) reset the hips an
 - Lowest point under each foot, left and right. Sneakers: 73 and 27 mm before, 0 and 0 after (live Stand -4 and 2). Barefoot: 83 and 36 mm before, 0.6 and 0.6 after (live 3 and 8).
 - Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8` (add `--hide=shoes` for barefoot, `--clip=idle --at=.6` for live Stand). It prints `clearanceMm`.
 - The Compare view's picture is unchanged, pixel for pixel: the legs are out of frame.
+
+## Thigh cutouts under the open coat (issue #43)
+The mask that hides her arms inside the coat sleeves also caught both thighs, so the skirt showed through as two black strips, with briefs or shorts. #37 did not change it. #34's height limit on that mask (y 1.09) fixed it.
+- Check: `node tests/thighs.mjs out.jpg` (add `--webgl`). It fails if the mask removes thigh pixels: about 6300 before #34, 0 after.
+- Compare: `progress/16-thigh-cutouts.jpg`.
