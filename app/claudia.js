@@ -215,8 +215,12 @@ function fitNeck(points, photoFace) {
       points[i] += blend * (x * scale - x);
       points[i + 2] += blend * (center + offset * scale - points[i + 2]);
     }
+    // Her sheet's neck tucks in under the jaw and curves out into the shoulders. Sideways only, so the profile stays.
+    const side = Math.abs(points[i]);
+    points[i] += Math.sign(points[i]) * NECK_FLARE * Math.exp(-(((y - 1.498) / .017) ** 2)) * smooth(.022, .052, side) * smooth(.11, .05, side) * smooth(.097, .074, z);
   }
 }
+const NECK_FLARE = .028;   // each side at the base of the neck; fit_neck in pipeline/clothes.py matches
 
 export class Claudia {
   constructor(renderer) {
