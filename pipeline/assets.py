@@ -101,7 +101,11 @@ def put(name,arr,dt):
 def skin4(W):
     i=np.argsort(-W,1)[:,:4];w=np.take_along_axis(W,i,1);w/=w.sum(1,keepdims=True);q=np.round(w*255).astype(int);q[:,0]+=255-q.sum(1);return i.astype(np.uint8),q.astype(np.uint8)
 MESH={}
+exec(open('shape.py').read())
 def mesh(name,V,T,W,uv=None,extra=None,N=None):
+    if not name.startswith('h_'):   # everything below the neck takes her proportions
+        if name=='top':V=follow_collar(V,True);extra={**extra,'plain':follow_collar(extra['plain'],False)}
+        else:V=shape(V,W)
     MESH[name]=(np.array(V,float),np.array(T));put(name+'.p',V,'float32');put(name+'.i',T,'uint32')
     if W is not None:
         i,w=skin4(W);put(name+'.si',i,'uint8');put(name+'.sw',w,'uint8')

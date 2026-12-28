@@ -51,7 +51,8 @@ def fit_neck(V,photo_):
     V=V.copy();x,y,z=V.T.copy();on=(y>=1.435)&(y<=1.565)
     if photo_:z=np.where(on,z-.023*sm(1.435,1.501,y)*sm(1.565,1.539,y)*sm(-.022,.055,z)*(1-sm(.071,.104,z))*(1-sm(.032,.077,np.abs(x))),z)
     c=(.045 if photo_ else .065)-.048;o=V[:,2]-.015;d=np.hypot(x,o);b=np.where(on,sm(1.445,1.504,y)*(1-sm(1.518,1.544,y))*(1-sm(.074,.128,d))*(1-sm(.074,.097,V[:,2])),0);k=(.048+np.maximum(0,1.504-y)*(.32+.68*sm(.05,.092,d)))/np.maximum(d,.001)
-    return np.c_[x+b*(x*k-x),y,z+b*(c+o*k-z)]
+    X=x+b*(x*k-x);side=np.abs(X);X=X+np.where(on,np.sign(X)*.028*np.exp(-((y-1.498)/.017)**2)*sm(.022,.052,side)*(1-sm(.05,.11,side))*(1-sm(.074,.097,V[:,2])),0)
+    return np.c_[X,y,z+b*(c+o*k-z)]
 def fair(V,T,w=.012,reach=.022):
     """iron small steps out of the cut edges: smooth each edge over w metres and ease the cloth beside it along"""
     from scipy.ndimage import gaussian_filter1d
@@ -376,5 +377,5 @@ mesh('jacket',np.concatenate(VJ),np.concatenate(TJ),np.concatenate(WJ),extra={'b
 NC=57
 X=resamp(np.c_[CV[hr],CW[hr]],NC);
 if X[0,0]>X[-1,0]:X=X[::-1]
-i4,w4=skin4(X[:,3:]);put('skirt.p',X[:,:3],'float32');put('skirt.si',i4,'uint8');put('skirt.sw',w4,'uint8');man['skirt']={'cols':NC,'rows':17,'len':.50}
+i4,w4=skin4(X[:,3:]);put('skirt.p',shape(X[:,:3],X[:,3:]),'float32');put('skirt.si',i4,'uint8');put('skirt.sw',w4,'uint8');man['skirt']={'cols':NC,'rows':17,'len':.50}
 print('skirt from',X[0,:3],'to',X[-1,:3])

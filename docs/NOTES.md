@@ -11,7 +11,7 @@
 - `assets.py`: head shape corrections, body, then `clothes.py`, `hair.py` and `ao.py` (contact shadows).
 - `bake.py` and `photo.py`: skin, with colour and freckles projected from the reference photo. `tone.json` sets the skin tone. The body colour in `app/claudia.js` (0xbd8a77) must be kept matching it.
 - `clips.py`: CMU motion capture to `motion.bin`. `pack.py`: wraps the binaries as base64 JSON, which the page reads.
-- `app/claudia.js`: `HEAD = .93` scales the head against the shoulders. About 96,000 hair strands from 16,000 simulated guides.
+- `app/claudia.js`: `HEAD = .87` scales the head against the shoulders. About 96,000 hair strands from 16,000 simulated guides.
 - The raw ICT-FaceKit shape files (387 MB) are left out because `ict.npz` holds all their data. To rerun `build1.py`, copy `FaceXModel` from https://github.com/ICT-VGL/ICT-FaceKit into `pipeline/fk/`.
 
 ## Face score
@@ -119,3 +119,12 @@ The frozen pose (Compare with her sheet, and `tests/body.mjs`) reset the hips an
 - Lowest point under each foot, left and right. Sneakers: 73 and 27 mm before, 0 and 0 after (live Stand -4 and 2). Barefoot: 83 and 36 mm before, 0.6 and 0.6 after (live 3 and 8).
 - Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8` (add `--hide=shoes` for barefoot, `--clip=idle --at=.6` for live Stand). It prints `clearanceMm`.
 - The Compare view's picture is unchanged, pixel for pixel: the legs are out of frame.
+
+## Proportions (issue #42)
+`pipeline/shape.py` reshapes the finished rest-pose body, garments and skirt anchors in one pass, so layers keep their spacing. No joint moves. Compare: `progress/16-proportions-*.jpg`.
+- Arsen chose a smaller head over wider shoulders: `HEAD` went from .93 to .87 and the shoulder width is unchanged. This overlaps issue #27.
+- The trapezius rises up to 9 mm, the waist is up to 7.5% wider and 3.5% deeper, the hips 3% wider, and the thighs, calves and arms have some taper.
+- The neck flares 28 mm a side at its base, like her sheet (`NECK_FLARE` in `app/claudia.js`, mirrored in `fit_neck`). Only the sides move: moving the front made a jagged ridge where the head mesh meets the body. Compare: `progress/16-proportions-neck.jpg`.
+- Neck width on the sheet camera, chin to collar, in pixels: 257, 259, 262, 278, 312 at 20 px steps (sheet, read by hand from the second row: 272, 280, 308, 344; main from the second row: 237, 227, 223, 237).
+- The page reshapes the collar skin at runtime (`fitNeck`) but not the tank, so the tank follows the skin as drawn (`follow_collar`). Moving it like the other garments let skin poke through the right strap.
+- Reproduce on main and on this change: `node tests/body.mjs out.jpg` with `--wear=coat`, `--hide=top,pants,socks,shoes`, or `--clip=walk|wave --at=1.4`; `node tests/render.mjs out.jpg --photo-face` for the split view.
