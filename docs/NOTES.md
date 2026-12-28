@@ -160,3 +160,8 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - The dark strip on the side of the neck under the jaw is the hair's shadow, not the texture: it stayed with the albedo replaced by plain skin colour.
 - The face micro-fit above was taken out of the app again (it made the profile worse). `scoring/tune_face.py` and the findings stay.
 
+## Chest join and collarbones (28 December)
+
+- The jagged colour edge across the chest was the head mesh cutting through the body. With the photo face, the head's skin now stops at rest height 1.501 and the body carries on. The body mesh ends at about 1.503, so don't raise the cut: a gap opens. `?photoFace=0` is unchanged.
+- The body mesh is too coarse to hold collarbones (`shapeClavicle` is off, `CLAVICLE.on: 0`; it had been mostly hidden under the head's skirt). The body material draws them as a height field with a faint warm shade below, placed by rest height from the sheet portrait. `scoring/tune_clavicle.py` still drives the old vertex sculpt and was not rerun.
+

@@ -161,7 +161,7 @@ const LOWER_Y = [1.595, 1.581, 1.566, 1.555, 1.540];
 
 // Clavicle outline, shaped after fitNeck so the collar fit cannot flatten it.
 // Ridge, the hollow above it, the notch and the lower sternocleidomastoid, on the skin the tank leaves open.
-const CLAVICLE = { ridge: .0039, hollow: .0035, notch: .0024, below: .0011, scm: .0010, yc: 1.4805, slope: -.03, curve: .08, wr: .0065, hoff: .010, hw: .0075, on: 1 };
+const CLAVICLE = { ridge: .0039, hollow: .0035, notch: .0024, below: .0011, scm: .0010, yc: 1.4805, slope: -.03, curve: .08, wr: .0065, hoff: .010, hw: .0075, on: 0 };   // off: the body mesh is too coarse to hold it, so the body material draws it for the light
 function shapeClavicle(geometry) {
   const K = CLAVICLE; if (!K.on) return;
   const pos = geometry.attributes.position, n = pos.count;
@@ -455,15 +455,26 @@ export class Claudia {
     const hollow = mix(vec3(1), vec3(.66, .54, .50), pit.mul(smoothstep(-.9, .6, navel.y).mul(.55).add(.45)));
     M.body = new THREE.MeshPhysicalNodeMaterial({ roughness: .5, specularIntensity: .62, ior: 1.42 });
     M.body.colorNode = bodyCol.mul(hollow); M.body.emissiveNode = glow(bodyCol.mul(hollow), float(0));
-    M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)), float(1));
+    // her collarbones and the notch between them, traced on the sheet portrait, as a height field like the navel
+    const boneAt = abs(rest.x), sideOut = max(boneAt.sub(.016), 0), dy = rest.y.sub(float(1.4885).sub(sideOut.mul(.22)).add(sideOut.mul(sideOut).mul(2.2)));
+    const bell = v => exp(v.mul(v).negate());
+    const here = smoothstep(-.005, .035, rest.z).mul(smoothstep(.112, .140, boneAt).oneMinus()).mul(smoothstep(1.404, 1.417, rest.y)).mul(smoothstep(1.494, 1.502, rest.y).oneMinus());
+    const span = smoothstep(.010, .024, boneAt), crease = bell(dy.add(.0095).div(.0080)).mul(span).mul(here);
+    const notch = bell(length(vec2(rest.x.div(.0105), rest.y.sub(1.489).div(.0085))));
+    const collarbone = bell(dy.div(.0095)).mul(.0019).mul(span).sub(crease.mul(.0006)).sub(notch.mul(.0011)).mul(here);
+    const chestShade = mix(vec3(1), vec3(.93, .89, .87), clamp(crease.add(notch.mul(here).mul(.5)), 0, 1));
+    M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)).add(collarbone), float(1));
+    M.body.colorNode = M.body.colorNode.mul(chestShade);
     if (face) {
       M.skin.colorNode = vec4(mix(M.skin.colorNode.rgb, bodyCol, collar), 1);
       const away = clamp(dot(normalize(positionView.negate()), normalView), 0, 1).oneMinus(), outer = max(smoothstep(.028, .055, abs(rest.x)), smoothstep(1.565, 1.54, rest.y));   // the front plane keeps the portrait's own shading
       const flash = k => exp(this.skinTone.falloff.mul(away).mul(k).negate());
-      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(hollow).mul(flash(float(1)));
+      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(hollow).mul(chestShade).mul(flash(float(1)));
       M.skin.roughnessNode = mix(dat.r, float(.5), collar);
       M.skin.clearcoatNode = collar.oneMinus().mul(.22);
     }
+    // The head mesh runs on down over the chest and cut through the body in a jagged edge. The body carries on from here.
+    if (face) { M.skin.opacityNode = select(rest.y.lessThan(1.501), float(0), float(1)); M.skin.alphaTest = .5; }
     const mouthDark = smoothstep(.035, .085, positionLocal.z);   // the throat falls into shadow
     M.mouth = new THREE.MeshPhysicalNodeMaterial({ color: 0x7c2f2c, roughness: .42, side: THREE.DoubleSide });
     M.mouth.colorNode = color(0x7c2f2c).mul(smoothstep(.10, .145, rest.z).mul(.9).add(.06));
