@@ -165,3 +165,8 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - The jagged colour edge across the chest was the head mesh cutting through the body. With the photo face, the head's skin now stops at rest height 1.501 and the body carries on. The body mesh ends at about 1.503, so don't raise the cut: a gap opens. `?photoFace=0` is unchanged.
 - The body mesh is too coarse to hold collarbones (`shapeClavicle` is off, `CLAVICLE.on: 0`; it had been mostly hidden under the head's skirt). The body material draws them as a height field with a faint warm shade below, placed by rest height from the sheet portrait. `scoring/tune_clavicle.py` still drives the old vertex sculpt and was not rerun.
 
+## Two chest trials, off by default (28 December)
+
+- `?chest=stitch` lays the lower edge of the head's skin on the body (`stitchCollar`), eases its normals into the body's, and fades the neck's paint over twice the height.
+- `?chest=photo` is that plus her sheet's chest as a tone-ratio texture (`scoring/make_chest.py` makes `app/assets/photo-chest.png`), placed by a mapping read off a render banded by rest height. It looked closest to the sheet; the collarbone height field runs at 40% under it.
+

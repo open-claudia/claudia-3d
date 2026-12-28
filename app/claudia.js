@@ -223,6 +223,7 @@ function fitNeck(points, photoFace) {
     if (photoFace) points[i] += Math.sign(points[i]) * neckSide(y, points[i] > 0) * smooth(.022, .048, side) * smooth(.12, .07, side) * smooth(.097, .074, z);
   }
 }
+const CHEST = new URLSearchParams(globalThis.location?.search).get('chest');   // 'stitch' or 'photo': trials, off by default
 const NECK_FLARE = .028;   // each side at the base of the neck; fit_neck in pipeline/clothes.py matches
 // Outward metres by rest height, for picture left (x < 0) and picture right.
 const NECK_Y = [1.470, 1.495, 1.502, 1.511, 1.520, 1.529, 1.539, 1.556];
@@ -275,7 +276,8 @@ export class Claudia {
     skin.colorSpace = THREE.SRGBColorSpace;
     for (const t of [skin, skin2]) { t.anisotropy = 8; t.repeat.set(.5, 1); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
     if (face) { face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 8; }
-    this.maps = { skin, skin2, face };
+    const chest = face && CHEST === 'photo' ? await loader.loadAsync(asset('photo-chest.png')) : null;
+    this.maps = { skin, skin2, face, chest };
     this.makeSkeleton(); this.makeMaterials(); this.makeMeshes(); this.makeFace(); this.makeHair(); this.makeSkirt(); this.makeClip();
     this.pose(0); this.root.updateMatrixWorld(true); this.resetSim = true;
     return this;
@@ -437,7 +439,8 @@ export class Claudia {
     const under = smoothstep(-.15, -.75, normalLocal.y).mul(smoothstep(1.556, 1.535, rest.y)), neck = smoothstep(1.475, 1.53, rest.y).mul(smoothstep(.092, .066, rest.z)).mul(smoothstep(1.575, 1.55, rest.y));
     const base = smoothstep(1.535, 1.492, rest.y);   // the painted neck melts into the body's own colour
     M.skin.colorNode = vec4(mix(albedo, color(0xbd8a77).mul(this.skinTone.body), base).mul(mix(vec3(1), vec3(.62, .50, .46), max(under, neck.mul(.25)))), 1); M.skin.roughnessNode = dat.r; M.skin.emissiveNode = glow(albedo, dat.b.mul(base.oneMinus()));
-    const collar = face ? smoothstep(1.524, 1.504, rest.y) : float(0);
+    // the trials also fade the neck's paint, with its upright streaks, into the body over twice the height
+    const collar = face ? smoothstep(CHEST ? 1.548 : 1.524, 1.504, rest.y) : float(0);
     this.skinBump = uniform((face ? this.profileParams.skinBump : .34) / 1000);
     M.skin.normalNode = bump(dat.g, collar.oneMinus().mul(this.skinBump));
     M.skin.clearcoat = .22; M.skin.clearcoatRoughnessNode = dat.r.mul(.75);
@@ -463,13 +466,23 @@ export class Claudia {
     const notch = bell(length(vec2(rest.x.div(.0105), rest.y.sub(1.489).div(.0085))));
     const collarbone = bell(dy.div(.0095)).mul(.0019).mul(span).sub(crease.mul(.0006)).sub(notch.mul(.0011)).mul(here);
     const chestShade = mix(vec3(1), vec3(.93, .89, .87), clamp(crease.add(notch.mul(here).mul(.5)), 0, 1));
-    M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)).add(collarbone), float(1));
-    M.body.colorNode = M.body.colorNode.mul(chestShade);
+    M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)).add(this.maps.chest ? collarbone.mul(.4) : collarbone), float(1));
+    // ?chest=photo: her sheet's own chest instead, as its ratio to its broad tone (128 = no change), thrown onto
+    // the body as the sheet camera sees it.
+    let chestPaint = chestShade;
+    if (this.maps.chest) {
+      // rest position to sheet pixel, read off a render banded by rest height and width
+      const px = rest.x.mul(2650).add(472), py = float(1.5).sub(rest.y).mul(2825).add(871).sub(rest.x.mul(rest.x).mul(5200));
+      const sheet = texture(this.maps.chest, vec2(px.sub(230).div(460), py.sub(760).div(320).oneMinus())).rgb.mul(255 / 128);
+      const on = smoothstep(.015, .04, rest.z).mul(smoothstep(1.494, 1.502, rest.y).oneMinus()).mul(smoothstep(.10, .13, abs(rest.x)).oneMinus());
+      chestPaint = mix(vec3(1), sheet, on);
+    }
+    M.body.colorNode = M.body.colorNode.mul(chestPaint);
     if (face) {
       M.skin.colorNode = vec4(mix(M.skin.colorNode.rgb, bodyCol, collar), 1);
       const away = clamp(dot(normalize(positionView.negate()), normalView), 0, 1).oneMinus(), outer = max(smoothstep(.028, .055, abs(rest.x)), smoothstep(1.565, 1.54, rest.y));   // the front plane keeps the portrait's own shading
       const flash = k => exp(this.skinTone.falloff.mul(away).mul(k).negate());
-      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(hollow).mul(chestShade).mul(flash(float(1)));
+      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(hollow).mul(chestPaint).mul(flash(float(1)));
       M.skin.roughnessNode = mix(dat.r, float(.5), collar);
       M.skin.clearcoatNode = collar.oneMinus().mul(.22);
     }
@@ -652,6 +665,7 @@ export class Claudia {
     } else this.fitted = base.slice();
     shapeLowerFace(base, this.lowerFaceParams);
     fitNeck(base, this.maps.face);
+    const seam = CHEST && this.maps.face ? this.stitchCollar(base) : null;
     this.base = base; this.cur = base.slice(); this.shapes = {};
     for (const [name, mx, len] of this.man.shapes) this.shapes[name] = { i: this.arr('x_' + name + '.i'), d: this.arr('x_' + name + '.d'), k: mx / 32767, len };
     // merged triangles for normals that ignore uv seams
@@ -659,10 +673,44 @@ export class Claudia {
     this.nrm = new Float32Array(n * 3); this.neck = this.arr('h_skin.neck'); this.neckN = this.arr('h_skin.nn');
     // Recompute lighting from the fitted surface instead of the original neck.
     if (this.maps.face) this.neck = new Float32Array(s.length);
+    // where the head is laid on the body it also takes the body's lighting normals
+    if (seam) { this.neckN = new Float32Array(s.length * 3); for (let i = 0; i < s.length; i++) { const k = s[i] * 4; this.neck[i] = seam[k]; for (let c = 0; c < 3; c++) this.neckN[i * 3 + c] = seam[k + 1 + c] * 32767; } }
     // vertices each lid moves: they must ride over the eyeball, not through it
     const lashSrc = new Set(this.arr('h_lash.src'));
     this.lids = ['L', 'R'].map((q, k) => { const b = this.shapes['eyeBlink_' + q], c = this.man.eyes.c[k]; return { c, v: Array.from(b.i).filter(i => base[i * 3 + 2] > c[2] - .002 && Math.hypot(base[i * 3] - c[0], base[i * 3 + 1] - c[1]) < .026).map(i => [i, lashSrc.has(i) ? .0006 : .0003]) }; });
     this.applied = null; this.morph({});
+  }
+
+  // ?chest=stitch and ?chest=photo: lay the lower edge of the head's skin on the body, so the two meet
+  // without crossing, and ease its normals into the body's. Returns [weight, normal] for each head vertex.
+  stitchCollar(base) {
+    const g = this.parts.body.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, I = g.index.array;
+    const tris = [];
+    for (let t = 0; t < I.length; t += 3) if ([0, 1, 2].some(k => Math.abs(P[I[t + k] * 3 + 1] - 1.505) < .04)) tris.push(t);
+    const out = new Float32Array(base.length / 3 * 4), p = new THREE.Vector3(), q = new THREE.Vector3(), hit = new THREE.Vector3(), w3 = new THREE.Vector3();
+    const tri = new THREE.Triangle();
+    for (let v = 0; v < base.length / 3; v++) {
+      p.fromArray(base, v * 3);
+      const w = smooth(1.522, 1.503, p.y);
+      if (!w || p.y < 1.47) continue;
+      let best = .012, at = -1;
+      for (const t of tris) {
+        tri.setFromAttributeAndIndices(g.attributes.position, I[t], I[t + 1], I[t + 2]);
+        const d = tri.closestPointToPoint(p, q).distanceTo(p);
+        if (d < best) { best = d; at = t; hit.copy(q); }
+      }
+      if (at < 0) continue;
+      tri.setFromAttributeAndIndices(g.attributes.position, I[at], I[at + 1], I[at + 2]).getBarycoord(hit, w3);
+      const n = new THREE.Vector3();
+      for (let k = 0; k < 3; k++) n.addScaledVector(q.fromArray(N, I[at + k] * 3), w3.getComponent(k));
+      // only along the normal: past the body's top edge the nearest point is that edge, and pulling to it tears
+      n.normalize(); hit.sub(p); const depth = hit.dot(n), slide = Math.sqrt(Math.max(0, hit.lengthSq() - depth * depth));
+      const k = w * smooth(.006, .002, slide);
+      if (!k) continue;
+      p.addScaledVector(n, (depth + .0004) * k).toArray(base, v * 3);
+      out.set([k, n.x, n.y, n.z], v * 4);
+    }
+    return out;
   }
 
   fitPhotoProfile(base) {
