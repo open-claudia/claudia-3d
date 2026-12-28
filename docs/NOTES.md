@@ -29,10 +29,15 @@ SFace similarity to the photo, 0.363 or more counts as the same person. This is 
 - Scores move by about 0.01 with image size.
 
 ## Outfit
-Matched to the reference sheet: ribbed white crop tank, black high-waisted shorts, ribbed crew socks, off-white platform sneakers. The coat is unchanged.
+Matched to the reference sheet: ribbed white crop tank, black high-waisted shorts, ribbed crew socks, off-white platform sneakers. The coat is not on the sheet; see below.
 - `scoring/tune_clothes.py` fits the cut to the photos and scores it; sizes and colours are in `scoring/tuned_clothes.json`. Run `./build.sh` after changing either.
 - Overlap with the photo's outline: tank 0.87 in the portrait (was 0.70) and 0.77 full front (was 0.57), shorts 0.83 (was 0.57).
 - Her torso is a little shorter against her hips than in the photo, so the tank is about 5% short of the photo's share of the outfit from the front.
+
+## Coat tailoring (issue #22)
+- Sleeves are rounded about the arm bones (`pipeline/clothes.py`), not offset from the muscles. The collar is smoothed and thinner. The notch on the lapels is shallower.
+- The skirt in `app/claudia.js` smooths the simulated cloth, then adds shallow rounded folds. The coat's large noise bumps are gone.
+- Still visible: a ledge at the hips where the skirt starts, and a dark gap inside the collar tips.
 
 ## Skin tone with ?photoFace
 The photo layer used to stop halfway across the cheek, darker than the skin around it. It now covers the whole head, with one smooth tone fitted by `scoring/tune_skin.py` to the front, three-quarter and side photos (`scoring/tuned_skin.json`).

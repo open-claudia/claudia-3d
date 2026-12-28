@@ -511,9 +511,9 @@ export class Claudia {
     const stitch = smoothstep(.05, .0, abs(trim.sub(2.12))).mul(select(trim.greaterThan(2.7), float(0), float(1)));
     M.coat.colorNode = mix(wool.mul(stitch.mul(-.35).add(1)), color(0x1a1412), horn).mul(select(faceDirection.greaterThan(0), float(1), float(.45))); M.coat.roughnessNode = mix(float(.9), float(.28), horn);
     const seam = smoothstep(.0016, .0, abs(rest.x)).mul(smoothstep(.0, -.02, rest.z));
-    M.coat.normalNode = bump(mx_noise_float(rest.mul(vec3(22, 10, 22))).mul(.0040).add(mx_noise_float(rest.mul(vec3(9, 34, 9))).mul(smoothstep(.17, .25, abs(rest.x))).mul(.0050)).add(twill.mul(.00009)).sub(seam.mul(.0012)), float(1));
+    M.coat.normalNode = bump(mx_noise_float(rest.mul(vec3(22, 10, 22))).mul(.0011).add(twill.mul(.00009)).sub(seam.mul(.0012)), float(1));
     M.skirt = M.coat.clone();
-    M.skirt.colorNode = M.coat.colorNode.mul(.88); M.skirt.normalNode = bump(mx_noise_float(rest.mul(vec3(26, 14, 26))).mul(.0016).add(twill.mul(.00007)), float(1));
+    M.skirt.colorNode = M.coat.colorNode.mul(.98); M.skirt.normalNode = bump(mx_noise_float(rest.mul(vec3(26, 14, 26))).mul(.0006).add(twill.mul(.00007)), float(1));
     // off-white leather sneakers on a rubber sole, cotton laces, ribbed socks (tags 0 to 3)
     M.shoes = new THREE.MeshPhysicalNodeMaterial({ roughness: .55, side: THREE.DoubleSide });
     const isSock = trim.greaterThan(2.5), kSock = knit(uv().x, .0030);
@@ -969,7 +969,7 @@ export class Claudia {
     S.dy = len / (R - 1); S.dx = new Float32Array(R * (C - 1));
     const A = S.anchor, cx = 0, cz = .02;
     for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) {
-      const x = A[i * 3], z = A[i * 3 + 2] - cz, l = Math.hypot(x, z) || 1, f = 1 + j / (R - 1) * .42, o = (j * C + i) * 3;
+      const x = A[i * 3], z = A[i * 3 + 2] - cz, l = Math.hypot(x, z) || 1, f = 1 + j / (R - 1) * .34, o = (j * C + i) * 3;
       S.p[o] = x * f; S.p[o + 1] = A[i * 3 + 1] - j * S.dy; S.p[o + 2] = z * f + cz;
     }
     S.rest = S.p.slice(); S.o.set(S.p);
@@ -980,7 +980,7 @@ export class Claudia {
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(c * r * 3), 3));
     g.setAttribute('rest', new THREE.BufferAttribute(new Float32Array(c * r * 3), 3)); g.setAttribute('trim', new THREE.BufferAttribute(new Float32Array(c * r), 1));
     const m = new THREE.Mesh(g, this.mat.skirt); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; m.name = 'skirt';
-    this.parts.skirt = m; this.root.add(m); this.refine(S.p, g.attributes.rest.array); 
+    this.parts.skirt = m; this.root.add(m); this.refine(S.p, g.attributes.rest.array);
   }
 
   anchors() {
@@ -1011,7 +1011,7 @@ export class Claudia {
       p.set(S.top, 0);
       for (let j = 1; j < R; j++) for (let i = 0; i < C; i++) link(((j - 1) * C + i) * 3, (j * C + i) * 3, S.dy, 1, j === 1);
       for (let j = 1; j < R; j++) for (let i = 0; i < C - 1; i++) link((j * C + i) * 3, (j * C + i + 1) * 3, S.dx[j * (C - 1) + i], .8);
-      if (it % 3 === 0) for (let j = 1; j < R; j++) for (let i = 0; i < C - 2; i++) link((j * C + i) * 3, (j * C + i + 2) * 3, S.dx[j * (C - 1) + i] + S.dx[j * (C - 1) + i + 1], .22);
+      if (it % 3 === 0) for (let j = 1; j < R; j++) for (let i = 0; i < C - 2; i++) link((j * C + i) * 3, (j * C + i + 2) * 3, S.dx[j * (C - 1) + i] + S.dx[j * (C - 1) + i + 1], .4);
       if (it % 2 === 0) for (let i = C * 3; i < p.length; i += 3) for (const [a, b, r0, r1] of cap) {
         const bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, t = Math.min(1, Math.max(0, ((p[i] - a.x) * bx + (p[i + 1] - a.y) * by + (p[i + 2] - a.z) * bz) / (bx * bx + by * by + bz * bz)));
         const x = p[i] - a.x - bx * t, y = p[i + 1] - a.y - by * t, z = p[i + 2] - a.z - bz * t, d = Math.hypot(x, y, z), r = r0 + (r1 - r0) * t;
@@ -1022,15 +1022,24 @@ export class Claudia {
 
   legs() {
     const P = n => new THREE.Vector3().setFromMatrixPosition(this.bone[n].matrixWorld), out = [];
-    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; out.push([h, k, .112, .114], [k, f, .114, .112]); }
+    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; out.push([h, k, .101, .114], [k, f, .114, .112]); }
     return out;
   }
 
   refine(p, out) {
     const { C, R, U, c, r } = this.sk, w = (t) => [-.5 * t ** 3 + t * t - .5 * t, 1.5 * t ** 3 - 2.5 * t * t + 1, -1.5 * t ** 3 + 2 * t * t + .5 * t, .5 * t ** 3 - .5 * t * t];
+    const q0 = this.sk.smooth ??= new Float32Array(p.length); q0.set(p);
+    for (let n = 0; n < 3; n++) for (let j = 1; j < R; j++) for (let i = 1, o = (j * C + 1) * 3, prev = q0.slice(j * C * 3, j * C * 3 + 3); i < C - 1; i++, o += 3) for (let a = 0; a < 3; a++) { const v = q0[o + a]; q0[o + a] = .5 * v + .25 * (prev[a] + q0[o + 3 + a]); prev[a] = v; }
+    p = q0;
     const W = [0, 1, 2].map(k => w(k / U)), tmp = this.sk.tmp ??= new Float32Array(R * c * 3), cl = (v, n) => v < 0 ? 0 : v >= n ? n - 1 : v;
     for (let j = 0; j < R; j++) for (let i = 0; i < c; i++) { const q = i / U | 0, k = W[i % U], o = (j * c + i) * 3; for (let a = 0; a < 3; a++) tmp[o + a] = k[0] * p[(j * C + cl(q - 1, C)) * 3 + a] + k[1] * p[(j * C + q) * 3 + a] + k[2] * p[(j * C + cl(q + 1, C)) * 3 + a] + k[3] * p[(j * C + cl(q + 2, C)) * 3 + a]; }
     for (let j = 0; j < r; j++) { const q = j / U | 0, k = W[j % U], r0 = cl(q - 1, R) * c, r1 = q * c, r2 = cl(q + 1, R) * c, r3 = cl(q + 2, R) * c; for (let i = 0; i < c * 3; i++) out[j * c * 3 + i] = k[0] * tmp[r0 * 3 + i] + k[1] * tmp[r1 * 3 + i] + k[2] * tmp[r2 * 3 + i] + k[3] * tmp[r3 * 3 + i]; }
+    // soft godets: nothing at the waist or the front edges, deepest at the hem
+    let cx = 0, cz = 0; for (let i = 0; i < C; i++) { cx += p[i * 3] / C; cz += p[i * 3 + 2] / C; }
+    for (let j = 1; j < r; j++) { const depth = .017 * smooth(.08, 1, j / (r - 1)); for (let i = 0; i < c; i++) {
+      const u = i / (c - 1), o = (j * c + i) * 3, x = out[o] - cx, z = out[o + 2] - cz, k = depth * smooth(0, .08, u) * smooth(1, .92, u) * (.35 + Math.sin(u * Math.PI * 16 + .8 * Math.sin(u * Math.PI * 4))) / (Math.hypot(x, z) || 1);
+      out[o] += x * k; out[o + 2] += z * k;
+    } }
   }
 
   // ------------------------------------------------------------------ motion
