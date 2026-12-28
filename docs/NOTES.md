@@ -144,3 +144,10 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - Check: `node tests/ground.mjs` plays every move with sneakers, socks and barefoot, and fails below -1 mm.
 - Costs about 0.8 ms a frame (headless Linux). The knee bends up to 17 degrees more in Dance and Walk.
 - Still there: both feet are off the floor at times in Dance (up to 38 mm) and Bow (47 mm).
+
+## Face micro-fit (28 December)
+`scoring/tune_face.py --apply` moves the face by up to 2 mm toward MediaPipe landmarks on the front portrait and writes `app/face-fit.js` (photoFace mode only, no asset rebuild).
+- SFace 0.75 to 0.75. Landmark error: brows 1.2 to 0.9%, mouth 0.7 to 0.6%, jaw 1.1 to 1.3%, overall 0.8 to 0.8%. The change is hard to see.
+- Against the traced jaw edge (`measure_lower_face.py`, sheet) it is mixed: chin and lower jaw closer, upper jaw, mouth and chin tip wider (chin tip +5.2 to +10.1%).
+- Tried and dropped: a depth pass from MoGe depth maps (`--ref-depth`, `--model-depth`; SFace fell to 0.72), and holding the jaw still or leaving out the mouth (worse).
+- Rounds past the second drift. The front face is at about the noise level of the landmarks.
