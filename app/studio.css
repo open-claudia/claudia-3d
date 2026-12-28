@@ -91,3 +91,5 @@ footer a{color:inherit}
 #panel{display:flex;flex-direction:column}
 #update{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;background:var(--well)}
 #update button{min-height:36px;padding:0 12px}
+
+#slots .line{margin-top:8px}

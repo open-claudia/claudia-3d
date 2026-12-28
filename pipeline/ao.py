@@ -4,14 +4,15 @@ def _bake():
     def _pts(V,T,sp=.0030):
         a=V[T];ar=np.linalg.norm(np.cross(a[:,1]-a[:,0],a[:,2]-a[:,0]),axis=1)/2;n=int(ar.sum()/sp**2*1.6);f=_r.choice(len(T),n,p=ar/ar.sum());u=_r.random((n,2));m=u.sum(1)>1;u[m]=1-u[m]
         return a[f,0]*(1-u.sum(1))[:,None]+a[f,1]*u[:,:1]+a[f,2]*u[:,1:]
-    _solid=['h_skin','h_teeth','body','top','pants','shoes'];_oc={k:_pts(*MESH[k]) for k in _solid+['coat','bra','briefs']}
+    _solid=['h_skin','h_teeth','body','top','pants','shoes','socks'];_oc={k:_pts(*MESH[k]) for k in _solid+['coat','jacket','trousers','bra','briefs']}
     _bare=np.concatenate([_oc[k] for k in('h_skin','h_teeth','body')]+[_hp])   # nothing worn: no clothing shadows on her skin
     _A=np.concatenate([_oc[k] for k in _solid]+[_hp]);_B=np.concatenate([_A,_oc['coat']]);print('ao occluders',len(_B))
     _i=np.arange(128)+.5;_ph=np.arccos(1-2*_i/128);_th=np.pi*(1+5**.5)*_i;_D=np.c_[np.cos(_th)*np.sin(_ph),np.cos(_ph),np.sin(_th)*np.sin(_ph)];_D=_D[_D[:,1]>-.75]
     _CS=.0045
-    for _names,_O in((['h_skin','h_mouth','h_gums','h_teeth','body','top','pants','shoes'],_A),(['coat'],_B),(['body','bra','briefs'],_bare)):
+    _J=np.concatenate([_A,_oc['jacket']]);_L=np.concatenate([_oc[k] for k in('body','trousers','shoes')])   # the swapped garments are shaded as they are worn
+    for _names,_O in((['h_skin','h_mouth','h_gums','h_teeth','body','top','pants','shoes','socks'],_A),(['coat'],_B),(['jacket'],_J),(['trousers'],_L),(['body','bra','briefs'],_bare)):
         _V=[MESH[k][0] for k in _names];_X=np.concatenate(_V);_N=np.concatenate([normals(*MESH[k]) for k in _names]);_s=np.zeros(len(_X));_w=np.zeros(len(_X))
-        if _names==['coat']:_X=_X+_N*.004
+        if _names in(['coat'],['jacket']):_X=_X+_N*.004
         for d_ in _D:
             a=np.cross(d_,[0,1,.01]);a/=np.linalg.norm(a);b=np.cross(d_,a);lo_=np.array([(_O@a).min(),(_O@b).min()])-.05
             ij=((np.c_[_O@a,_O@b]-lo_)/_CS).astype(int);sh_=ij.max(0)+30;zb_=np.full(sh_,-9.);np.maximum.at(zb_,(ij[:,0],ij[:,1]),_O@d_)

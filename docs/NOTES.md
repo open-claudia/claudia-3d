@@ -29,10 +29,16 @@ SFace similarity to the photo, 0.363 or more counts as the same person. This is 
 - Scores move by about 0.01 with image size.
 
 ## Outfit
-Matched to the reference sheet: ribbed white crop tank, black high-waisted shorts, ribbed crew socks, off-white platform sneakers. The coat is unchanged.
+Matched to the reference sheet: ribbed white crop tank, black high-waisted shorts, ribbed crew socks, off-white platform sneakers. The coat is not on the sheet; see below.
 - `scoring/tune_clothes.py` fits the cut to the photos and scores it; sizes and colours are in `scoring/tuned_clothes.json`. Run `./build.sh` after changing either.
 - Overlap with the photo's outline: tank 0.87 in the portrait (was 0.70) and 0.77 full front (was 0.57), shorts 0.83 (was 0.57).
 - Her torso is a little shorter against her hips than in the photo, so the tank is about 5% short of the photo's share of the outfit from the front.
+
+## Coat tailoring (issue #22)
+- Sleeves are rounded about the arm bones (`pipeline/clothes.py`), not offset from the muscles. The collar is smoothed and thinner. The notch on the lapels is shallower.
+- The skirt in `app/claudia.js` smooths the simulated cloth, then adds shallow rounded folds. The coat's large noise bumps are gone.
+- The smoothing and folds may only move the skirt outward from the simulated cloth. Moving it inward let her shorts and thigh show through in Wave.
+- Still visible: a ledge at the hips where the skirt starts, and a dark gap inside the collar tips.
 
 ## Skin tone with ?photoFace
 The photo layer used to stop halfway across the cheek, darker than the skin around it. It now covers the whole head, with one smooth tone fitted by `scoring/tune_skin.py` to the front, three-quarter and side photos (`scoring/tuned_skin.json`).
@@ -65,13 +71,21 @@ The body mesh has points about 1 cm apart there, too coarse for a navel, so `app
 Before, the skin under the tank, shorts, socks and shoes was cut away, so taking them off showed holes.
 - `body` is now the whole body. It carries how far each point lies inside each garment (`body.under`, `body.base`); `app/claudia.js` hides it only while that garment is worn.
 - `bra` and `briefs` are a plain base layer, shown only without the tank or shorts, so she is never bare. Keep them in any render you share.
-- Set `parts.top`, `parts.pants` or `parts.shoes` invisible to take it off; the rest follows (`layers()`). Without shoes she drops 36 mm, the height of the platform soles.
+- Set `parts.top`, `parts.pants` (shorts), `parts.trousers`, `parts.socks` or `parts.shoes` invisible to take it off, or call `dress()`; the rest follows (`layers()`). Without shoes she drops 36 mm, the height of the platform soles.
 - Skin has two sets of contact shadows: `body.ao` clothed, `body.bare` with nothing worn.
-- The body mesh can take no more vertex attributes: WebGPU allows eight buffers, and a ninth draws the whole frame black.
+- The body mesh can take no more vertex attributes: WebGPU allows eight buffers, and a ninth draws the whole frame black. `under` and `extra` are both full (four values each).
 - `node tests/body.mjs out.jpg --hide=top,pants,shoes` draws front, three-quarter, side and back.
 
-Left for issue #29: pants and jacket, more garments to swap, socks separate from shoes, a UI switch for the base layer if wanted, and skin hiding for new garments (today one field per garment, built in `pipeline/clothes.py`).
 Known before this change and still there: with `?photoFace=0`, a jagged colour edge where the head meets the neck.
+
+## Wardrobe (issue #29)
+The Wear tab swaps each slot live: top (tank or none), bottom (shorts, trousers or none), socks, sneakers, outer (coat, jacket or none). Compare: `progress/14-wardrobe.jpg`.
+- Order, inner to outer: skin, bra and briefs, tank, shorts or trousers over socks, shoes, coat or jacket.
+- The bra and briefs have colour swaps and no off switch. The issue lists them as removable; this keeps her never bare.
+- `trousers` and `jacket` are built in `pipeline/clothes.py`. The part called `pants` is still the shorts.
+- Clipping is handled per case in `app/claudia.js`: the skin, tank and trousers are hidden where an outer layer covers them, and the coat skirt's leg capsules grow by 14 mm over trousers. A new garment needs its own rule.
+- The jacket is a plain cropped shape with banded edges: no collar, pockets or zip.
+- Reproduce: `node tests/body.mjs out.jpg --wear=trousers,jacket` (or `coat`, with `--clip=walk --at=1.4`).
 
 ## Bangs, streak and star clip (issue #23)
 All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-clip.jpg` (photo, before, after).
@@ -89,3 +103,9 @@ All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-cl
 - Profile outline error 0.25 to 0.26 px. SFace, mean of 7 small shifts: 0.739 to 0.726 with `?photoFace`, 0.370 to 0.343 without.
 - Not fixed: the bottom of the chin sits about 2 mm low and keeps a slight knob. Raising it fixed the front but moved the under-chin profile by up to 2 px.
 - MediaPipe's irises wander by a pixel or two between renders, so absolute chin gaps are only good to about 4%. Changes are steadier, because before and after share one alignment.
+
+## Frozen pose on the floor (issue #40)
+The frozen pose (Compare with her sheet, and `tests/body.mjs`) reset the hips and spine but kept the mocap legs, so she leaned with her feet in the air. The legs now go back to rest too. Compare: `progress/15-frozen-feet.jpg` (before, after, live Stand).
+- Lowest point under each foot, left and right. Sneakers: 73 and 27 mm before, 0 and 0 after (live Stand -4 and 2). Barefoot: 83 and 36 mm before, 0.6 and 0.6 after (live 3 and 8).
+- Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8` (add `--hide=shoes` for barefoot, `--clip=idle --at=.6` for live Stand). It prints `clearanceMm`.
+- The Compare view's picture is unchanged, pixel for pixel: the legs are out of frame.
