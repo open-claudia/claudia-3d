@@ -1075,10 +1075,11 @@ export class Claudia {
     this.bone.armL.quaternion.premultiply(T.q.setFromAxisAngle(T.v.set(0, 0, 1), this.abduct)); this.bone.armR.quaternion.premultiply(T.q.setFromAxisAngle(T.v.set(0, 0, 1), -this.abduct));
     // relaxed hands
     const open = this.open = damp(this.open ?? 0, { wave: 1, shrug: .6, talk: .35, dance: .3 }[this.clip] ?? 0, 6, dt || 1);
+    const rest = this.rest = damp(this.rest ?? 1, this.clip === 'idle' ? 1 : 0, 6, dt || 1);   // standing, the hands curl and close a little more
     for (const s of 'LR') for (let f = 1; f <= 5; f++) for (let k = 1; k <= 3; k++) {
-      const n = `f${f}${k}${s}`, a = f === 1 ? [.10, .14, .20][k - 1] : ([.26, .42, .30][k - 1] + (f - 2) * .055) * (1 - open * .85) + .03 * Math.sin(this.clock * .9 + f);
+      const n = `f${f}${k}${s}`, a = f === 1 ? [.10, .14, .20][k - 1] : ([.26, .42, .30][k - 1] + (f - 2) * .055 + rest * ([.18, .06, -.10][k - 1] - (f - 2) * .02)) * (1 - open * .85) + .03 * Math.sin(this.clock * .9 + f);
       this.bone[n].quaternion.setFromAxisAngle(T.v.fromArray(this.mot.curl[n]), a * (this.curlSign ?? 1));
-      if (k === 1) this.bone[n].quaternion.premultiply(this.gather(f, s, open));
+      if (k === 1) this.bone[n].quaternion.premultiply(this.gather(f, s, open, rest));
     }
     if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); }
   }
@@ -1211,10 +1212,10 @@ export class Claudia {
   }
 
   // fingers rest side by side; the model was built with them spread
-  gather(f, s, open) {
+  gather(f, s, open, rest = 0) {
     const way = i => this.bone[`f${i}2${s}`].rest.clone().sub(this.bone[`f${i}1${s}`].rest).normalize();
     const q = (this._gather ??= {})[f + s] ??= new THREE.Quaternion().setFromUnitVectors(way(f), way(f).lerp(way(3), f === 1 ? .42 : .72).normalize());
-    return (this._spread ??= new THREE.Quaternion()).identity().slerp(q, 1 - open * .7);
+    return (this._spread ??= new THREE.Quaternion()).identity().slerp(q, (1 - open * .7) * (1 + rest * .3));
   }
 
   simulate(dt) {
