@@ -1,6 +1,7 @@
 // Turnaround sheet of her body from front, three-quarter, side and back.
 // Also prints the foot clearance above the floor. --clip=idle --at=.6 is the live Stand.
-// Usage: node tests/body.mjs out.jpg [--wear=trousers,jacket] [--hide=top,pants] [--clay] [--rest] [--y=.9 --dist=5.2] [--clip=dance --at=2]
+// She is drawn with the photo face, as the live viewer shows her by default. --plain draws the older face without it (?photoFace=0).
+// Usage: node tests/body.mjs out.jpg [--wear=trousers,jacket] [--hide=top,pants] [--clay] [--rest] [--plain] [--y=.9 --dist=5.2] [--clip=dance --at=2]
 import { chromium } from './node_modules/playwright-core/index.mjs'; import fs from 'node:fs'; import path from 'node:path'; import { serve } from '../serve.mjs';
 const opt = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => [a.slice(2).split('=')[0], a.split('=')[1] ?? true]));
 const out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'body.jpg';
@@ -9,7 +10,7 @@ const browser = await chromium.launch({ ...(process.env.CHROME ? { executablePat
 const page = await browser.newPage({ viewport: { width: 520, height: 1100 } }), errors = [], outside = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.route('**/*', r => { const u = r.request().url(); if (u.startsWith(home) || /^(data|blob):/.test(u)) return r.continue(); outside.push(u); return r.abort(); });
-await page.goto(`${home}/index.html?test=1&photoFace=0`);
+await page.goto(`${home}/index.html?test=1${'plain' in opt ? '&photoFace=0' : ''}`);
 await page.waitForFunction('window.READY', null, { timeout: 60000 });
 const { shots, clearanceMm } = await page.evaluate(async o => {
   const { C, THREE, camera, controls, aim, run } = window, out = [];
