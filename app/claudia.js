@@ -223,7 +223,9 @@ function fitNeck(points, photoFace) {
     if (photoFace) points[i] += Math.sign(points[i]) * neckSide(y, points[i] > 0) * smooth(.022, .048, side) * smooth(.12, .07, side) * smooth(.097, .074, z);
   }
 }
-const CHEST = new URLSearchParams(globalThis.location?.search).get('chest');   // 'stitch' or 'photo': trials, off by default
+// 'photo' (default): the head's skin stitched to the body, her sheet's chest on it, its grain on all her skin.
+// ?chest=stitch leaves out the textures, ?chest=plain the stitching too.
+const CHEST = (c => c === 'plain' ? null : c ?? 'photo')(new URLSearchParams(globalThis.location?.search).get('chest'));
 const NECK_FLARE = .028;   // each side at the base of the neck; fit_neck in pipeline/clothes.py matches
 // Outward metres by rest height, for picture left (x < 0) and picture right.
 const NECK_Y = [1.470, 1.495, 1.502, 1.511, 1.520, 1.529, 1.539, 1.556];
@@ -276,8 +278,9 @@ export class Claudia {
     skin.colorSpace = THREE.SRGBColorSpace;
     for (const t of [skin, skin2]) { t.anisotropy = 8; t.repeat.set(.5, 1); t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; }
     if (face) { face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 8; }
-    const chest = face && CHEST === 'photo' ? await loader.loadAsync(asset('photo-chest.png')) : null;
-    this.maps = { skin, skin2, face, chest };
+    const [chest, grain] = face && CHEST === 'photo' ? await Promise.all([loader.loadAsync(asset('photo-chest.png')), loader.loadAsync(asset('skin-grain.png'))]) : [null, null];
+    if (grain) { grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.anisotropy = 8; }
+    this.maps = { skin, skin2, face, chest, grain };
     this.makeSkeleton(); this.makeMaterials(); this.makeMeshes(); this.makeFace(); this.makeHair(); this.makeSkirt(); this.makeClip();
     this.pose(0); this.root.updateMatrixWorld(true); this.resetSim = true;
     return this;
@@ -472,7 +475,7 @@ export class Claudia {
     const notch = bell(length(vec2(rest.x.div(.0105), rest.y.sub(1.489).div(.0085))));
     const collarbone = bell(dy.div(.0095)).mul(.0019).mul(span).sub(crease.mul(.0006)).sub(notch.mul(.0011)).mul(here);
     const chestShade = mix(vec3(1), vec3(.93, .89, .87), clamp(crease.add(notch.mul(here).mul(.5)), 0, 1));
-    M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)).add(this.maps.chest ? collarbone.mul(.4) : collarbone), float(1));
+    M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)).add(this.maps.chest ? collarbone.mul(.4).add(mx_noise_float(rest.mul(650)).mul(.000045)) : collarbone), float(1));
     // ?chest=photo: her sheet's own chest instead, as its ratio to its broad tone (128 = no change), thrown onto
     // the body as the sheet camera sees it.
     let chestPaint = chestShade;
@@ -494,6 +497,19 @@ export class Claudia {
     }
     // The head mesh runs on down over the chest and cut through the body in a jagged edge. The body carries on from here.
     if (face) { M.skin.opacityNode = select(rest.y.lessThan(1.501), float(0), float(1)); M.skin.alphaTest = .5; }
+    // The grain and mottling of her sheet's chest, laid over all the skin below the face from three sides at rest,
+    // at two sizes so the tile doesn't show, with a little uneven warmth on top.
+    if (this.maps.grain) {
+      // (the body already uses all eight vertex buffers, so the rest normal comes from the screen derivatives)
+      const n = abs(normalize(cross(dFdx(rest), dFdy(rest)))), w0 = n.mul(n).mul(n).mul(n), w = w0.div(w0.x.add(w0.y).add(w0.z).add(1e-5));
+      const tri = (size, shift) => { const q = rest.div(size).add(shift), at = uvq => texture(this.maps.grain, uvq).rgb.mul(255 / 128).sub(1); return at(q.zy).mul(w.x).add(at(q.xz).mul(w.y)).add(at(q.xy).mul(w.z)); };
+      const detail = tri(float(.09), float(0)).add(tri(float(.217), float(.37)).mul(.7));
+      const warm = clamp(mx_noise_float(rest.mul(70)).add(mx_noise_float(rest.mul(190)).mul(.6)), 0, 1), shade = mx_noise_float(rest.mul(38).add(3.1));
+      const skinPaint = amount => detail.mul(amount.mul(1.5)).add(1).mul(mix(vec3(1), vec3(1.035, .955, .925), warm.mul(amount))).mul(shade.mul(amount).mul(.035).add(1));
+      const chestOn = smoothstep(.015, .04, rest.z).mul(smoothstep(1.40, 1.43, rest.y)).mul(smoothstep(1.494, 1.502, rest.y).oneMinus()).mul(smoothstep(.07, .10, abs(rest.x)).oneMinus());
+      M.body.colorNode = M.body.colorNode.mul(skinPaint(chestOn.mul(-.55).add(1)));
+      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(skinPaint(smoothstep(1.535, 1.575, rest.y).oneMinus())), 1);
+    }
     const mouthDark = smoothstep(.035, .085, positionLocal.z);   // the throat falls into shadow
     M.mouth = new THREE.MeshPhysicalNodeMaterial({ color: 0x7c2f2c, roughness: .42, side: THREE.DoubleSide });
     M.mouth.colorNode = color(0x7c2f2c).mul(smoothstep(.10, .145, rest.z).mul(.9).add(.06));
