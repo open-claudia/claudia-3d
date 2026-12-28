@@ -138,3 +138,9 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - `footsock()` in `pipeline/clothes.py` is a second sock, shown only without sneakers (`layers()` in `app/claudia.js`). It has a rounded toe box over the separate toes, a flat sole and its own contact shadows, so `build.sh` now expects 17.
 - The sock inside the sneakers and every other built array are byte for byte unchanged.
 - Compare: `progress/17-sock-feet.jpg`. Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8 --hide=shoes` (add `--clip=idle --at=.6` for live Stand).
+
+## Soles above the floor in motion (issue #48)
+`pipeline/clips.py` grounds the mocap by its joints, so tilted feet and the sneaker soles sank up to 39 mm (Dance). `plant()` in `app/claudia.js` now finds the lowest skinned point of each foot every frame and bends only that leg until it is on the floor. The foot keeps its angle; the hips, the other foot and the frozen pose don't change. No asset rebuild. Compare: `progress/18-sneaker-floor.jpg`.
+- Check: `node tests/ground.mjs` plays every move with sneakers, socks and barefoot, and fails below -1 mm.
+- Costs about 0.8 ms a frame (headless Linux). The knee bends up to 17 degrees more in Dance and Walk.
+- Still there: both feet are off the floor at times in Dance (up to 38 mm) and Bow (47 mm).

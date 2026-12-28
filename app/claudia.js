@@ -1246,6 +1246,42 @@ export class Claudia {
     }
     // frozen: the legs go back to rest with the hips, or their mocap bend leaves her leaning with her feet off the floor
     if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); this.bone.hips.position.y -= drop; }
+    else this.plant();
+  }
+
+  // The mocap was grounded by its joints, so a tilted foot can reach through the floor. Bend that leg, and only that one,
+  // until its lowest point is on the floor; the foot keeps its angle, and the hips and the other foot stay put.
+  plant() {
+    const P = this.parts, m = P.shoes.visible ? P.shoes : P.socks.visible ? P.footsocks : P.body, pos = m.geometry.attributes.position;
+    const feet = m.userData.feet ??= (() => {   // only the bottom 75 mm of each foot can touch: a foot on tiptoe lands on its rounded toe
+      let base = Infinity; for (let i = 0; i < pos.count; i++) base = Math.min(base, pos.getY(i));
+      const ids = [[], []]; for (let i = 0; i < pos.count; i++) if (pos.getY(i) < base + .075) ids[+(pos.getX(i) < 0)].push(i);
+      return ids;
+    })();
+    const V = this._pv ??= Array.from({ length: 6 }, () => new THREE.Vector3()), Q = this._pq ??= Array.from({ length: 4 }, () => new THREE.Quaternion());
+    const [p, H, K, A, u, v] = V, [was, r, up, n] = Q;
+    const turn = (bone, by) => { bone.parent.getWorldQuaternion(up); bone.quaternion.premultiply(n.copy(up).invert().multiply(by).multiply(up)); bone.updateWorldMatrix(false, true); };
+    this.root.updateMatrixWorld(true);
+    const { bones, boneInverses } = this.skeleton, M = this._pm ??= bones.map(() => new THREE.Matrix4()), joint = m.geometry.attributes.skinIndex, weight = m.geometry.attributes.skinWeight;
+    M.forEach((x, i) => x.multiplyMatrices(bones[i].matrixWorld, boneInverses[i]));
+    ['L', 'R'].forEach((s, side) => {
+      let low = 0;   // the skinned heights only: getVertexPosition costs 2 ms a frame over this many points
+      for (const i of feet[side]) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i); let h = 0;
+        for (let k = 0; k < 4; k++) { const w = weight.getComponent(i, k); if (w) { const e = M[joint.getComponent(i, k)].elements; h += w * (e[1] * x + e[5] * y + e[9] * z + e[13]); } }
+        low = Math.min(low, h);
+      }
+      if (!low) return;
+      const thigh = this.bone['thigh' + s], shin = this.bone['shin' + s], foot = this.bone['foot' + s];
+      H.setFromMatrixPosition(thigh.matrixWorld); K.setFromMatrixPosition(shin.matrixWorld); A.setFromMatrixPosition(foot.matrixWorld); foot.getWorldQuaternion(was);
+      const a = H.distanceTo(K), b = K.distanceTo(A), to = p.copy(A).setY(A.y - low).distanceTo(H);
+      u.copy(K).sub(H); v.copy(A).sub(K); const bend = u.angleTo(v);
+      if (u.cross(v).lengthSq() < 1e-10) u.set(1, 0, 0).applyQuaternion(this.bone.hips.getWorldQuaternion(up));   // a straight leg: the knee goes forward
+      turn(shin, r.setFromAxisAngle(u.normalize(), Math.acos(THREE.MathUtils.clamp((to * to - a * a - b * b) / (2 * a * b), -1, 1)) - bend));
+      A.setFromMatrixPosition(foot.matrixWorld);
+      turn(thigh, r.setFromUnitVectors(u.copy(A).sub(H).normalize(), v.copy(p).sub(H).normalize()));
+      foot.quaternion.copy(foot.parent.getWorldQuaternion(up).invert().multiply(was));
+    });
   }
 
   // The mocap rolls the neck while the head is held level, so the neck cylinder
