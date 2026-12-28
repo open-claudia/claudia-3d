@@ -10,9 +10,19 @@ Add `?webgl` to the address to force the simpler WebGL 2 version, where the hair
 
 Add `?photoFace` to try the photo overlay on the animated head. This mode uses the local reference portrait with a feathered mask around the eyes, mouth and hairline.
 
+## Make her speak
+
+`app/live-talk.html` can say what you type, with her lips moving to it. The speech is AI-generated, made on your computer by [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) on WebGPU, or on WASM where WebGPU fails.
+
+    ./setup-voice.sh path/to/claudia.json    # once; downloads about 440 MB into app/voice/
+    ./start.command                          # then open http://localhost:8173/live-talk.html and press Speak
+
+The voice style `claudia.json` isn't published with this project, so without your own copy the page says it is missing. Add `?speech=wasm` to skip WebGPU. The model is under [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), which restricts what you may use it for and requires saying the speech is machine-made.
+
 ## What still uses the internet
 
-- **Running her:** nothing. three.js 0.180.0 is in `app/vendor/`. The footer's credit link opens claudia.gallery only if you click it. "Speak out loud" uses the browser's own voices, and some of Chrome's voices are online ones; she still mouths the words without them.
+- **Running her:** nothing. three.js 0.180.0 is in `app/vendor/`.
+- **Speech:** `./setup-voice.sh` downloads the model and ONNX Runtime once, checking each against a pinned checksum. After that it works offline. The footer's credit link opens claudia.gallery only if you click it. "Speak out loud" uses the browser's own voices, and some of Chrome's voices are online ones; she still mouths the words without them.
 - **Rebuilding or scoring her:** `./setup-pipeline.sh` downloads Python packages once. After that both work offline.
 
 ## What is here
@@ -82,4 +92,4 @@ To refit her skin tone to the front, three-quarter and side photos together:
 
 ## Credits
 
-Character: Claudia by anabology, claudia.gallery. A fan work, not affiliated with Anthropic. Face rig: ICT-FaceKit, MIT licence, © 2020 USC Institute for Creative Technologies. Body: MakeHuman, CC0. Motion: mocap.cs.cmu.edu. three.js: MIT. Face models: YuNet and SFace from OpenCV Zoo, and MediaPipe Face Landmarker.
+Speech: Supertonic 3 by Supertone (weights OpenRAIL-M, sample code MIT) and ONNX Runtime (MIT). Character: Claudia by anabology, claudia.gallery. A fan work, not affiliated with Anthropic. Face rig: ICT-FaceKit, MIT licence, © 2020 USC Institute for Creative Technologies. Body: MakeHuman, CC0. Motion: mocap.cs.cmu.edu. three.js: MIT. Face models: YuNet and SFace from OpenCV Zoo, and MediaPipe Face Landmarker.

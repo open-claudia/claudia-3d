@@ -1,12 +1,13 @@
 // Opens the live page, plays the clip in real time and checks it: errors, outside requests, frame rate, timing.
-// Usage: node tests/live_talk.mjs [log.json] [--track] [--picture=page.png]   The log can be drawn by tests/render_talk.mjs.
+// Usage: node tests/live_talk.mjs [log.json] [--track] [--webgl] [--picture=page.png]   The log can be drawn by tests/render_talk.mjs.
 import { chromium } from './node_modules/playwright-core/index.mjs'; import fs from 'node:fs'; import { serve } from '../serve.mjs';
 const out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'pipeline/t/talk/live.json', shot = process.argv.find(a => a.startsWith('--picture='))?.slice(10);
-const server = await serve(), home = `http://localhost:${server.address().port}`, browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--enable-unsafe-webgpu', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+const soft = process.env.SOFTWARE_GPU ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan'] : [];
+const server = await serve(), home = `http://localhost:${server.address().port}`, browser = await chromium.launch({ ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }), args: ['--enable-unsafe-webgpu', '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...soft] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 860 } }), outside = [], errors = [];
 page.on('pageerror', e => errors.push(e.message)); page.on('console', m => m.type() === 'error' && errors.push(m.text()));
 await page.route('**/*', r => { const u = r.request().url(); if (u.startsWith(home) || /^(data|blob):/.test(u)) return r.continue(); outside.push(u); return r.abort(); });
-await page.goto(home + '/live-talk.html?photoFace'); await page.waitForFunction('window.LIVE', null, { timeout: 60000 }).catch(async e => { console.log(await page.textContent('#wait'), errors); process.exit(1); });
+await page.goto(home + `/live-talk.html?photoFace${process.argv.includes('--webgl') ? '&webgl' : ''}`); await page.waitForFunction('window.LIVE', null, { timeout: 60000 }).catch(async e => { console.log(await page.textContent('#wait'), errors); process.exit(1); });
 await page.waitForTimeout(2500); if (process.argv.includes('--track')) await page.click('#track');
 await page.evaluate(() => { LIVE.late = 0; LIVE.log = []; }); await page.click('#play'); const fps = [];
 for (let i = 0; i < 9; i++) { await page.waitForTimeout(1000); fps.push(await page.evaluate('LIVE.fps')); if (shot && i === 4) await page.screenshot({ path: shot }); }

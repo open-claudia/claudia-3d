@@ -43,8 +43,8 @@ export class Listener {
     // a sure closure closes all the way, a doubtful one not at all
     for (const c of ['seal', 'tuck']) { const v = clamp((m[c] - .28) / .42, 0, 1); m[c] = v * v * (3 - 2 * v); }
     this.db = 10 * Math.log10(pow / 400 + 1e-9); this.voice(S, e);
-    // lips meet again once a pause is more than a breath, and part as soon as there is a voice
-    this.awake += this.quiet < 55 ? .3 * (1 - this.awake) : -.12 * this.awake; for (const c of this.ch) m[c] *= this.awake;
+    // lips meet again 0.3 s into a pause, longer than the hush inside a word, and part as soon as there is a voice
+    this.awake += this.quiet < 30 ? .3 * (1 - this.awake) : -.2 * this.awake; for (const c of this.ch) m[c] *= this.awake;
     this.events.push({ t: t - this.look, m, brow: this.brow, nod: this.nod, speaking: this.speaking }); if (this.events.length > 60) this.events.shift();
   }
   voice(S, e) {

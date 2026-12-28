@@ -3,8 +3,9 @@ import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Claudia } from './claudia.js';
 import { Listener } from './live-talk/listener.js';
+import { createSpeech } from './live-talk/speech.js';
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search), HOME = 'live-talk/';
-const HOLD = .17, LEAD = .045;     // played sound waits this long, so she can hear it first; lips arrive a little before the sound
+const HOLD = .17, LEAD = .065;     // played sound waits this long, so she can hear it first; lips arrive a little before the sound
 const fail = e => { $('wait').hidden = false; $('wait').textContent = "She couldn't start here. This page needs a current Chrome, Edge or Safari. (" + (e?.message ?? e) + ')'; console.error(e); };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
@@ -74,7 +75,7 @@ async function wake() {
 }
 const lag = () => HOLD + (ctx?.outputLatency || ctx?.baseLatency || 0);     // from an element's clock to your ears
 async function open(blob, name, home = false) {
-  await micOff(); video.pause(); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); video.src = url; isHome = home; $('source').textContent = name; $('track').disabled = !home; if (!home) choose('live');
+  speech.stop(); await micOff(); video.pause(); if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); video.src = url; isHome = home; $('source').textContent = name; $('track').disabled = !home; if (!home) choose('live');
   await new Promise((ok, no) => { video.onloadeddata = ok; video.onerror = () => no(new Error("This browser can't play that file.")); }); pictures.length = 0; blank(); if (video.videoWidth) cover(video, video.videoWidth, video.videoHeight);
 }
 function blank() { picture.fillStyle = '#05070a'; picture.fillRect(0, 0, 768, 768); }
@@ -82,22 +83,31 @@ function cover(img, w, h) { const k = Math.min(768 / w, 768 / h); blank(); pictu
 // the picture waits as long as the sound does
 if (video.requestVideoFrameCallback) { const take = () => { const t = performance.now(); createImageBitmap(video).then(img => pictures.push({ t, img })).catch(() => {}); video.requestVideoFrameCallback(take); }; video.requestVideoFrameCallback(take); }
 function show() {
-  if (mic || !video.videoWidth) {       // nothing to see: draw the sound
+  if (mic || speech.talking || !video.videoWidth) {       // nothing to see: draw the sound
     if (!listener) return; const s = listener.sound; blank(); picture.strokeStyle = '#ff7a45'; picture.lineWidth = 3; picture.beginPath(); for (let i = 0; i < 800; i += 2) picture.lineTo(i * .96, 384 + clamp(s[i] * 700, -330, 330)); picture.stroke(); return;
   }
   const due = performance.now() - lag() * 1000; let p; while (pictures.length && (pictures[0].t <= due || pictures.length > 40)) { p?.img.close(); p = pictures.shift(); } if (p) { cover(p.img, p.img.width, p.img.height); p.img.close(); }
 }
-async function micOff() { if (!mic) return; mic.src.disconnect(); mic.stream.getTracks().forEach(t => t.stop()); mic = null; $('mic').setAttribute('aria-pressed', false); $('mic').textContent = 'Use my mic'; $('source').textContent = isHome ? 'Reference video' : 'Your file'; blank(); if (video.videoWidth) cover(video, video.videoWidth, video.videoHeight); }
+async function micOff() { if (!mic) return; mic.src.disconnect(); mic.stream.getTracks().forEach(t => t.stop()); mic = null; $('mic').setAttribute('aria-pressed', false); $('mic').textContent = 'Use my mic'; $('source').textContent = fileName(); still(); }
+const fileName = () => isHome ? 'Reference video' : 'Your file', still = () => { blank(); if (video.videoWidth) cover(video, video.videoWidth, video.videoHeight); };
+
+// ---- speech made on this computer, played into the same ear and delay
+const speech = createSpeech({
+  wasm: params.get('speech') === 'wasm', note: s => $('voice').textContent = s || 'Speech is AI-generated.',
+  audio: async () => { await wake(); return { ctx, inputs: [ear, delay] }; },
+  on: { start() { listener.reset(); video.pause(); micOff(); choose('live'); $('source').textContent = 'AI-generated speech'; }, end() { if (!mic) { $('source').textContent = fileName(); still(); } } },
+});
+$('speech').onsubmit = async e => { e.preventDefault(); try { video.pause(); await micOff(); await speech.say($('text').value); } catch (e) { $('voice').textContent = e.message; } };
 const label = () => { $('play').textContent = video.paused || video.ended ? 'Play' : 'Pause'; }; for (const e of ['play', 'pause', 'ended']) video.addEventListener(e, label);
-$('play').onclick = async () => { try { await wake(); if (mic) await micOff(); if (video.paused || video.ended) { if (video.ended || !video.currentTime) { listener.reset(); pictures.length = 0; } await video.play(); } else video.pause(); } catch (e) { note(e.message); } };
+$('play').onclick = async () => { try { speech.stop(); await wake(); if (mic) await micOff(); if (video.paused || video.ended) { if (video.ended || !video.currentTime) { listener.reset(); pictures.length = 0; } await video.play(); } else video.pause(); } catch (e) { note(e.message); } };
 $('mic').onclick = async () => {
-  if (mic) return micOff(); if (asking) return; asking = true;
+  if (mic) return micOff(); if (asking) return; asking = true; speech.stop();
   try { video.pause(); await wake(); note('Waiting for permission to use the mic'); const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); listener.reset(); mic = { stream, src: ctx.createMediaStreamSource(stream) }; mic.src.connect(ear); choose('live'); $('mic').setAttribute('aria-pressed', true); $('mic').textContent = 'Stop the mic'; $('source').textContent = 'Your mic'; noteUntil = 0; }
   catch (e) { note(e.name === 'NotAllowedError' ? 'The mic is blocked for this page. Allow it in the address bar, then try again.' : 'No mic: ' + e.message); } asking = false;
 };
 const take = f => f && open(f, f.name).then(() => $('play').click()).catch(e => note(e.message)); $('file').onchange = e => { take(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); if (listener) take(e.dataTransfer.files[0]); });
-function choose(m) { mode = m; for (const k of ['live', 'track']) $(k).setAttribute('aria-pressed', k === m); } $('live').onclick = () => choose('live'); $('track').onclick = () => { if (!mic) choose('track'); };
+function choose(m) { mode = m; for (const k of ['live', 'track']) $(k).setAttribute('aria-pressed', k === m); } $('live').onclick = () => choose('live'); $('track').onclick = () => { if (!mic && !speech.talking) choose('track'); };
 let noteUntil = 0; function note(s) { $('say').textContent = s; noteUntil = performance.now() + 6000; }
 
 // ---- every screen frame
@@ -105,14 +115,14 @@ let last = 0, frames = 0, since = 0, slow = 0; const live = { fps: 0, late: 0, l
 function loop(t) {
   requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; frames++;
   if (t - since > 1000) {
-    live.fps = Math.round(frames * 1000 / (t - since)); frames = 0; since = t; if (t > noteUntil) $('say').textContent = `${live.fps} frames a second${ctx?.state === 'running' ? mic ? ', hearing your mic' : video.paused ? '' : mode === 'live' ? ', face worked out from the sound as it plays' : ', face from the prepared track' : ', drop any audio or video here'}`;
+    live.fps = Math.round(frames * 1000 / (t - since)); frames = 0; since = t; if (t > noteUntil) $('say').textContent = `${live.fps} frames a second${ctx?.state === 'running' ? mic ? ', hearing your mic' : speech.talking ? ', AI-generated speech' : video.paused ? '' : mode === 'live' ? ', face worked out from the sound as it plays' : ', face from the prepared track' : ', drop any audio or video here'}`;
     if (!document.hidden && live.fps < 50) { if (++slow >= 2 && sharp) { sharp--; slow = 0; size(); } } else slow = 0;
   }
-  const media = video.currentTime - (ctx ? lag() : 0), heard = ctx?.state === 'running' && (mic || !video.paused || listener.quiet < 200);
+  const media = video.currentTime - (ctx ? lag() : 0), heard = ctx?.state === 'running' && (mic || speech.talking || !video.paused || listener.quiet < 200);
   if (mode === 'track' && !mic) { const f = track.frames[clamp(Math.floor(media * track.fps), 0, track.frames.length - 1)]; Object.assign(now, structuredClone(f)); }
   else { const h = heard ? mic ? listener.at(ctx.currentTime) : listener.at(ctx.currentTime - lag() + LEAD) : null; if (h && !mic) live.late = Math.max(live.late, h.late); perform(h, dt); }
   live.log?.push({ media, paused: video.paused, ...structuredClone(now) }); controls.update(); step(dt); renderer.render(scene, camera); show();
 }
 build().then(async () => {
-  const r = await fetch(HOME + 'reference.mp4'); if (r.ok) await open(new Blob([await r.arrayBuffer()], { type: 'video/mp4' }), 'Reference video', true); $('play').disabled = $('mic').disabled = false; $('wait').hidden = true; $('wait').style.display = 'none'; window.LIVE = Object.assign(live, { claudia, listener, video, ctx: () => ctx }); requestAnimationFrame(loop);
+  const r = await fetch(HOME + 'reference.mp4'); if (r.ok) await open(new Blob([await r.arrayBuffer()], { type: 'video/mp4' }), 'Reference video', true); $('play').disabled = $('mic').disabled = $('speak').disabled = false; $('wait').hidden = true; $('wait').style.display = 'none'; window.LIVE = Object.assign(live, { claudia, listener, speech, video, ctx: () => ctx }); requestAnimationFrame(loop);
 }).catch(fail);
