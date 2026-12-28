@@ -67,6 +67,16 @@ The body mesh has points about 1 cm apart there, too coarse for a navel, so `app
 - `setup-pipeline.sh` has been run with Python 3.12. A full rebuild takes about a minute and draws an identical picture, though some asset files differ in their last digits from the cloud build.
 - The page opens on the Bust view. The lower coat button is partly buried in the skirt.
 
+## Coat clipping her shorts (issue #21)
+Black shorts showed through the grey coat at the front of the skirt, the inner thigh and the back waist. Before and after: `progress/issue-21-r2-*.jpg`.
+- The skirt's thigh colliders were thinner than the shorts: radius at the hip .112 to .125 m (`legs()` in `app/claudia.js`).
+- A raised thigh still hit what never collides: the skirt's pinned row and the bottom of the coat shell. Both are now moved sideways out of the thighs (`clearThighs`, `clearCoat`), about 0.7 ms a frame.
+- Do the coat's push on the CPU. A `positionNode` version drew the hem somewhere else than the same maths on the CPU and opened the seam with the skirt; the cause wasn't found.
+- Below 1.14 m the coat shell is at least 6.5 mm from the body's triangles at rest and uses the body's bone weights (`pipeline/clothes.py`).
+- The sleeve mask on her skin now stops below y 1.09. It had cut a wedge out of each thigh.
+- Looks different: the coat is 23 to 29 mm wider across the hips when standing.
+- Still open: in Bow up to 56 shorts edges still cross the coat at the front waist, inside the fold. Sub-pixel specks can show at the coat/skirt seam.
+
 ## Body under the clothes (issue #28)
 Before, the skin under the tank, shorts, socks and shoes was cut away, so taking them off showed holes.
 - `body` is now the whole body. It carries how far each point lies inside each garment (`body.under`, `body.base`); `app/claudia.js` hides it only while that garment is worn.

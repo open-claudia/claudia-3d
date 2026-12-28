@@ -296,6 +296,13 @@ soft=lambda v:np.sin(v*2*np.pi)
 fold=.0022*soft(s_*13+.5*nz3(CV,9)+.3*np.arctan2(CV[:,2]-.02,CV[:,1]))*np.exp(-(el/.055)**2)*sm(.2,.9,aw)
 fold+=.0016*soft(yy*11+CV[:,0]*np.sign(CV[:,0])*6+.6*nz3(CV,7,3))*np.exp(-((yy-1.10)/.05)**2)*(1-aw)*sm(.05,.11,np.abs(CV[:,0]))
 CV+=cn_*fold[:,None];CV=lap(CV,CT,2,.4)
+# round the waist the coat lies over her shorts: keep the folds outside them, and bend it with the same bones
+k_=(sm(1.20,1.14,CV[:,1])*(1-aw))[:,None];ii,w=nearest(CV);CV=CV+(push(CV,.0065)-CV)*k_;CW=CW*(1-k_)+(W0[ii]*w[...,None]).sum(1)*k_
+# that push goes by an averaged surface: below 1.14 hold 6.5 mm to the body's real one
+tb=V0[T0];tb=tb[(tb[:,:,1].max(1)>.95)&(tb[:,:,1].min(1)<1.18)];bc=np.array([(i,j,12-i-j) for i in range(13) for j in range(13-i)])/12
+skin=np.einsum('sk,tkx->tsx',bc,tb).reshape(-1,3);st_=cKDTree(skin);low=np.where((CV[:,1]<1.14)&(aw<.01))[0]
+for _ in range(6):
+    d,i=st_.query(CV[low]);CV[low]+=(CV[low]-skin[i])*(np.maximum(.00665-d,0)/np.maximum(d,1e-6))[:,None]
 cn_=normals(CV,CT)
 L_=[l for l in loops(CT) if len(l)>30];L_.sort(key=len,reverse=True)
 main=L_[0];print('coat loops',[ (len(l),np.round(CV[l].mean(0),2).tolist()) for l in L_])

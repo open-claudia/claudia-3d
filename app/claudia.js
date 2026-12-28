@@ -42,6 +42,7 @@ const NAVEL_Y = 1.112;
 // her head against her shoulders, measured from the photo
 export const HEAD = .93;
 const SOLE = .036;   // the lift of her sneakers, LIFT in pipeline/assets.py
+const THIGH_CLEAR = .125;   // the coat's pinned parts stay this far from a thigh's axis, outside her shorts
 
 // Tunable eye appearance, gaze, lash and lid-shape weights for photoFace mode.
 // Every shader parameter is uniform-backed so the programmatic eye tuner
@@ -540,7 +541,7 @@ export class Claudia {
     const hid = (field, on) => field.greaterThan(0).and(on.greaterThan(.5));
     const covered = hid(cloth.x, worn.x).or(hid(cloth.y, worn.y)).or(hid(extra.z, worn.z)).or(hid(extra.x, feet.x)).or(hid(extra.y, feet.y))
       .or(hid(cloth.z, worn.x.oneMinus())).or(hid(cloth.w, max(worn.y, worn.z).oneMinus()));
-    const sleeve = abs(rest.x).greaterThan(.125).and(along.greaterThan(.035));
+    const sleeve = abs(rest.x).greaterThan(.125).and(along.greaterThan(.035)).and(rest.y.greaterThan(1.09));   // without the height it cut a wedge out of each thigh
     const back = abs(rest.x).lessThan(.3).and(rest.z.lessThan(.0)).and(rest.y.greaterThan(1.1)).and(rest.y.lessThan(1.478));
     const side = abs(rest.x).greaterThan(.088).and(abs(rest.x).lessThan(.3)).and(rest.z.lessThan(.035)).and(rest.y.greaterThan(1.34));
     const inCoat = sleeve.or(back).or(side).and(coatOn);
@@ -551,7 +552,7 @@ export class Claudia {
     M.pants = new THREE.MeshPhysicalNodeMaterial({ roughness: .82, specularIntensity: .5, side: THREE.DoubleSide });
     // black stretch shorts: matt jersey, a narrow turned edge, one seam down the front and back
     const mid = smoothstep(.0011, .0002, abs(rest.x)).mul(smoothstep(.0012, .0004, fwidth(rest.x)));
-    M.pants.opacityNode = select(rest.z.lessThan(-.02).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.pants.alphaTest = .5;
+    M.pants.opacityNode = select(rest.z.lessThan(-.005).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.pants.alphaTest = .5;
     M.pants.colorNode = this.tint.pants.mul(nap(.7)).mul(float(1).sub(max(mid.mul(.4), line(trim, 1.0, .05).mul(.35))));
     M.pants.normalNode = mix(normalView, bump(weave(2600).mul(calm(2600)).mul(.00004).add(mx_noise_float(rest.mul(vec3(13, 30, 13))).mul(.0011)), float(1)), smoothstep(.95, 1.1, trim)).normalize();
     // straight cotton trousers, cut like the shorts
@@ -1082,6 +1083,7 @@ export class Claudia {
   stepSkirt(dt, reset = false) {
     const S = this.sk, { C, R, p, o } = S; this.anchors();
     const cap = this.legs(), hips = this.bone.hips.matrixWorld;
+    for (let i = 0; i < C; i++) this.clearThighs(S.top, i * 3, cap);   // the pinned row has to get out of the way too
     if (reset) { const d = [S.top[0] - S.anchor[0], S.top[1] - S.anchor[1], S.top[2] - S.anchor[2]]; for (let i = 0; i < p.length; i++) p[i] = S.rest[i] + d[i % 3]; o.set(p); }
     const g = -9.8 * dt * dt * .8, w = this.uWind.value, back = -this.speed * dt * .012;
     for (let i = C * 3; i < p.length; i += 3) {
@@ -1106,9 +1108,37 @@ export class Claudia {
     }
   }
 
+  // A raised thigh pushes the front of the coat shell out of its way. Done here, on the few vertices round her hips:
+  // where the bones would put each one, moved clear, then taken back into the bind pose for the GPU to skin.
+  clearCoat() {
+    const g = this.parts.coat.geometry, pos = g.attributes.position, rest = g.attributes.rest.array, si = g.attributes.skinIndex.array, sw = g.attributes.skinWeight.array;
+    const near = this._coatHips ??= [...Array(pos.count).keys()].filter(i => Math.abs(rest[i * 3]) <= .2 && rest[i * 3 + 1] < 1.2);   // not the sleeves
+    const cap = this.legs(), B = this.skeleton.bones, inv = this.skeleton.boneInverses, cache = [], M = new THREE.Matrix4(), back = new THREE.Matrix3(), d = new THREE.Vector3(), p = [0, 0, 0];
+    for (const i of near) {
+      const e = M.elements.fill(0);
+      for (let k = 0; k < 4; k++) { const w = sw[i * 4 + k]; if (!w) continue; const b = si[i * 4 + k], m = (cache[b] ??= new THREE.Matrix4().multiplyMatrices(B[b].matrixWorld, inv[b])).elements; for (let j = 0; j < 16; j++) e[j] += m[j] * w; }
+      const x = rest[i * 3], y = rest[i * 3 + 1], z = rest[i * 3 + 2];
+      for (let j = 0; j < 3; j++) p[j] = e[j] * x + e[j + 4] * y + e[j + 8] * z + e[j + 12];
+      d.fromArray(p).negate(); this.clearThighs(p, 0, cap); d.add({ x: p[0], y: p[1], z: p[2] });
+      if (d.lengthSq()) d.applyMatrix3(back.setFromMatrix4(M).invert());
+      pos.setXYZ(i, x + d.x, y + d.y, z + d.z);
+    }
+    pos.needsUpdate = true;
+  }
+
+  // move a point sideways out of the thighs
+  clearThighs(p, i, cap = this.legs()) {
+    for (const [a, b] of [cap[0], cap[2]]) {
+      const bx = b.x - a.x, by = b.y - a.y, bz = b.z - a.z, t = Math.min(1, Math.max(0, ((p[i] - a.x) * bx + (p[i + 1] - a.y) * by + (p[i + 2] - a.z) * bz) / (bx * bx + by * by + bz * bz)));
+      const x = p[i] - a.x - bx * t, y = p[i + 1] - a.y - by * t, z = p[i + 2] - a.z - bz * t, d = Math.hypot(x, y, z);
+      const wide = Math.hypot(x, z);
+      if (d < THIGH_CLEAR && wide > 1e-6) { const k = Math.sqrt(THIGH_CLEAR ** 2 - y * y) / wide - 1; p[i] += x * k; p[i + 2] += z * k; }
+    }
+  }
+
   legs() {
     const P = n => new THREE.Vector3().setFromMatrixPosition(this.bone[n].matrixWorld), out = [];
-    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; const t = this.parts.trousers.visible ? .014 : 0; out.push([h, k, .112 + t, .114 + t], [k, f, .114 + t, .112 + t]); }
+    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; const t = this.parts.trousers.visible ? .014 : 0; out.push([h, k, Math.max(.112 + t, .125), .114 + t], [k, f, .114 + t, .112 + t]); /* at least .125 at the hip, to hold the skirt off her shorts */ }
     return out;
   }
 
@@ -1364,6 +1394,7 @@ export class Claudia {
       if (this.parts.skirt.visible) this.stepSkirt(step);
     }
     U.copy(now); if (steps) last.copy(now);
+    if (this.parts.coat.visible) this.clearCoat();
     this.uClip.value.copy(this.parts.clip.position).applyMatrix4(U); this.uClipN.value.set(0, 0, 1).applyQuaternion(this.parts.clip.quaternion).transformDirection(U);
     if (!this.gpu) { const s = this._lag ??= { p: b.clone(), v: new THREE.Vector3() }; s.p.lerp(b, 1 - Math.exp(-9 * dt)); this.uLag.value.copy(s.p).sub(b).clampLength(0, .03); }
     this.uSkull.value.copy(at('head', 0, 1.675+.02 - h.y, .02 - h.z));
