@@ -1,4 +1,5 @@
 // The studio's controls. Everything here only talks to the character through its public handles.
+import { watchUpdates } from './updates.js';
 import { claudia as C, renderer, scene, camera, controls, THREE, size, tick, setLight, LIGHTS, SHOTS, compare, comparing, trail } from './studio.js';
 
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -139,11 +140,55 @@ function build() {
 let lit = 'flash', litBy = 'flash';
 function light(n) { lit = n; setLight(n); document.body.classList.toggle('night', n === 'stage'); press($('lights'), 'light-' + n); }
 
+// Store the actual blend shapes too. A slider can modify an asymmetric preset.
+function snapshot() {
+  const selected = selector => document.querySelector(selector)?.id;
+  return {
+    position: (comparing ? camera.userData.keep[0] : camera.position).toArray(),
+    target: controls.target.toArray(), trail: trail.toArray(), comparing,
+    shot: selected('#view button[aria-pressed=true]:not(#compare)'),
+    tab: selected('#tabs [aria-selected=true]'), scroll: $('cards').scrollTop,
+    clip: C.speech ? home : C.clip, time: C.time, clock: C.clock,
+    mood: C.mood, preset: selected('#moods [aria-pressed=true]'),
+    amounts: Object.fromEntries(Object.entries(amount).map(([k, i]) => [k, i.value])),
+    light: comparing ? litBy : lit,
+    colours: [...document.querySelectorAll('#swatches [aria-pressed=true]')].map(b => b.id),
+    switches: Object.fromEntries([...document.querySelectorAll('#panel input[type=checkbox]')].map(i => [i.id, i.checked])),
+    wind: $('wind').value, wipe: $('wipeAt').value, line: $('line').value
+  };
+}
+
+function restore(s) {
+  const vector = v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  if (![s.position, s.target, s.trail].every(vector)) return;
+  for (const i of document.querySelectorAll('#panel input[type=checkbox]')) {
+    if (typeof s.switches[i.id] === 'boolean' && i.checked !== s.switches[i.id]) i.click();
+  }
+  for (const b of document.querySelectorAll('#swatches button')) if (s.colours.includes(b.id)) b.click();
+  for (const b of $('tabs').children) if (b.id === s.tab) b.click();
+  $('cards').scrollTop = s.scroll;
+  $('line').value = s.line;
+  $('wind').value = s.wind; $('wind').dispatchEvent(new Event('input'));
+  $('wipeAt').value = s.wipe; $('wipeAt').dispatchEvent(new Event('input'));
+  if (Object.hasOwn(LIGHTS, s.light)) light(s.light);
+  if (Object.hasOwn(MOVES, s.clip)) {
+    move(s.clip);
+    C.time = s.time; C.clock = s.clock; C.fade = 1;
+  }
+  C.mood = s.mood; press($('moods'), s.preset);
+  for (const [k, i] of Object.entries(amount)) i.value = s.amounts[k] ?? 0;
+  glide = null; press($('view'), s.shot);
+  trail.fromArray(s.trail); controls.target.fromArray(s.target); camera.position.fromArray(s.position);
+  controls.update();
+  if (s.comparing) sheet(true);
+}
+
 // ---- the loop, which eases the resolution down if the machine is struggling
 export function start(loop = true) {
   build(); light('flash'); press($('moves'), 'move-idle'); press($('moods'), 'mood-calm'); press($('view'), 'shot-face');
   shot('bust'); glide.t = 1;
   $('counts').textContent = `${C.strands.toLocaleString('en')} hair strands and ${Math.round(C.triangles / 1000).toLocaleString('en')} thousand triangles.`;
+  watchUpdates(snapshot, restore);
   new ResizeObserver(() => size()).observe($('stage'));
   let last = performance.now(), n = 0, since = last, slow = 0, quick = 0, dropped = false, shown = false;
   const engine = C.gpu ? 'WebGPU, hair simulated on the graphics card' : 'WebGL 2 fallback, hair styled but not simulated';

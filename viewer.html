@@ -1,0 +1,5 @@
+---
+layout: null
+permalink: /app/index.html
+---
+{% assign release = site.time | date: "%s" %}{% capture viewer %}{% include_relative app/index.html %}{% endcapture %}{{ viewer | replace: 'BUILD_VERSION', release }}

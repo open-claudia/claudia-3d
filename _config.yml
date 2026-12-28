@@ -1,0 +1,4 @@
+# viewer.html publishes the stamped copy at this same path.
+exclude:
+  - app/index.html
+  - tests/node_modules

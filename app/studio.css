@@ -87,3 +87,7 @@ footer a{color:inherit}
 }
 @media (max-width:420px){#view button{padding:0 11px;font-size:14px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#panel{display:flex;flex-direction:column}
+#update{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 16px;background:var(--well)}
+#update button{min-height:36px;padding:0 12px}
