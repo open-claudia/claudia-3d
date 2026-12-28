@@ -264,6 +264,8 @@ fold+=.0030*rdg(yy*17+CV[:,0]*np.sign(CV[:,0])*9+1.0*nz3(CV,8,3))*np.exp(-((yy-1
 dl=np.minimum(np.linalg.norm(CV-J('armL')*[1.22,.985,1],axis=1),np.linalg.norm(CV-J('armR')*[1.22,.985,1],axis=1))
 fold=fold*1.4-.013*np.exp(-(dl/.066)**2)   # a set-in sleeve sits flat on the shoulder
 CV+=cn_*(fold+.0010*nz3(CV,14,2))[:,None];CV=lap(CV,CT,1,.4)
+# round the waist the coat lies over her shorts: keep the folds outside them, and bend it with the same bones
+k_=(sm(1.20,1.14,CV[:,1])*(1-aw))[:,None];ii,w=nearest(CV);CV=CV+(push(CV,.0065)-CV)*k_;CW=CW*(1-k_)+(W0[ii]*w[...,None]).sum(1)*k_
 cn_=normals(CV,CT)
 L_=[l for l in loops(CT) if len(l)>30];L_.sort(key=len,reverse=True)
 main=L_[0];print('coat loops',[ (len(l),np.round(CV[l].mean(0),2).tolist()) for l in L_])

@@ -57,3 +57,10 @@ Her outer eye sockets, temples and upper cheeks sat too far forward, which left 
 - 60 frames a second in Chrome (WebGPU, 2224 px wide canvas), standing and dancing, with outside requests blocked.
 - `setup-pipeline.sh` has been run with Python 3.12. A full rebuild takes about a minute and draws an identical picture, though some asset files differ in their last digits from the cloud build.
 - The page opens on the Bust view. The lower coat button is partly buried in the skirt.
+
+## Coat clipping her shorts (issue #21)
+Black shorts showed through the grey coat at the front of the skirt, the inner thigh and the back waist. Before and after: `progress/issue-21-coat-clipping.jpg`.
+- The skirt's thigh colliders were thinner than the shorts: top radius .112 to .125 m (`legs()` in `app/claudia.js`).
+- Below the waistline the coat shell now stays at least 6.5 mm off the body and uses the body's bone weights, so folds don't dip into the shorts and both bend alike (`pipeline/clothes.py`).
+- The hidden back of the shorts now starts at z -.005 m, not -.02.
+- Still open: sub-pixel specks can show where the coat meets the skirt. Bow looked clean from the angles checked, but it folds too far for a vertex count to confirm it.

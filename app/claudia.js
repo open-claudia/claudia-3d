@@ -499,7 +499,7 @@ export class Claudia {
     M.pants = new THREE.MeshPhysicalNodeMaterial({ roughness: .82, specularIntensity: .5, side: THREE.DoubleSide });
     // black stretch shorts: matt jersey, a narrow turned edge, one seam down the front and back
     const mid = smoothstep(.0011, .0002, abs(rest.x)).mul(smoothstep(.0012, .0004, fwidth(rest.x)));
-    M.pants.opacityNode = select(rest.z.lessThan(-.02).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.pants.alphaTest = .5;
+    M.pants.opacityNode = select(rest.z.lessThan(-.005).and(this.uCoat.greaterThan(.5)), float(0), float(1)); M.pants.alphaTest = .5;
     M.pants.colorNode = this.tint.pants.mul(nap(.7)).mul(float(1).sub(max(mid.mul(.4), line(trim, 1.0, .05).mul(.35))));
     M.pants.normalNode = mix(normalView, bump(weave(2600).mul(calm(2600)).mul(.00004).add(mx_noise_float(rest.mul(vec3(13, 30, 13))).mul(.0011)), float(1)), smoothstep(.95, 1.1, trim)).normalize();
     M.coat = new THREE.MeshPhysicalNodeMaterial({ roughness: .9, side: THREE.DoubleSide });
@@ -1022,7 +1022,7 @@ export class Claudia {
 
   legs() {
     const P = n => new THREE.Vector3().setFromMatrixPosition(this.bone[n].matrixWorld), out = [];
-    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; out.push([h, k, .112, .114], [k, f, .114, .112]); }
+    for (const s of 'LR') { const h = P('thigh' + s), k = P('shin' + s), f = P('foot' + s), side = h.clone().sub(P('hips')).setY(0).multiplyScalar(-.12); h.add(side); h.y -= .02; out.push([h, k, .125, .114], [k, f, .114, .112]); /* wide enough at the hip to hold the skirt off her shorts */ }
     return out;
   }
 
