@@ -37,6 +37,8 @@ const bump = Fn(([h, k]) => {
   return normalize(n.mul(abs(det)).sub(g));
 });
 
+// height of her navel in metres, just above the waist of the shorts, as on the sheet
+const NAVEL_Y = 1.112;
 // her head against her shoulders, measured from the photo
 export const HEAD = .93;
 const SOLE = .036;   // the lift of her sneakers, LIFT in pipeline/assets.py
@@ -141,6 +143,21 @@ const curve = (knots, v, at) => {
 // The head and torso overlap at the collar. Use the same rest-space
 // displacement on both meshes and blend out before the clavicles.
 
+// Front-view width of the lower face, set against the jaw edge of the sheet portrait and video frame 0
+// (scoring/measure_lower_face.py); live via claudia.setLowerFaceParams(). The share of width taken off
+// at the chin, mid-jaw and lips. Heights stay as they are: raising the chin spoiled the side profile.
+export const LOWER_FACE_DEFAULTS = { chin: .06, jaw: .025, mouth: .035 };
+function shapeLowerFace(p, { chin, jaw, mouth }) {
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2], ax = Math.abs(x);
+    if (y < 1.525 || y > 1.625 || z < .045 || ax > .065) continue;
+    const narrow = curve(LOWER_Y, [0, jaw * .3, jaw, chin, chin], y) * smooth(.05, .085, z) * smooth(1.530, 1.548, y);
+    const lips = mouth * Math.exp(-(((y - 1.596) / .012) ** 4)) * smooth(.050, .026, ax) * smooth(.07, .10, z);
+    p[i] = x * (1 - narrow) * (1 - lips);
+  }
+}
+const LOWER_Y = [1.595, 1.581, 1.566, 1.555, 1.540];
+
 // Clavicle outline, shaped after fitNeck so the collar fit cannot flatten it.
 // Ridge, the hollow above it, the notch and the lower sternocleidomastoid, on the skin the tank leaves open.
 const CLAVICLE = { ridge: .0039, hollow: .0035, notch: .0024, below: .0011, scm: .0010, yc: 1.4805, slope: -.03, curve: .08, wr: .0065, hoff: .010, hw: .0075, on: 1 };
@@ -220,6 +237,7 @@ export class Claudia {
     this.eyeParams = { ...PHOTO_EYE_DEFAULTS };
     this.eyeUniforms = null;
     this.profileParams = structuredClone(PHOTO_PROFILE_DEFAULTS);
+    this.lowerFaceParams = { ...LOWER_FACE_DEFAULTS };
     this.hairParams = structuredClone(PHOTO_HAIR_DEFAULTS);
     this.lights = { dir: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)), col: [0, 1, 2].map(() => new THREE.Vector3(1, 1, 1)) };
   }
@@ -411,16 +429,20 @@ export class Claudia {
     const fk = smoothstep(.62, .80, mx_noise_float(rest.mul(330))).mul(smoothstep(1.2, 1.36, rest.y)).mul(.30);
     // same base colour as the painted head where the two meet
     const bodyCol = mix(mix(color(0xbd8a77), color(0xb07c68), clamp(tone.mul(.5).add(.12), 0, .5).mul(smoothstep(1.50, 1.44, rest.y))), color(0xb07a58), fk.mul(smoothstep(1.50, 1.46, rest.y))).mul(this.skinTone.body);
+    // her navel, between the tank and the shorts: the body mesh is far too coarse to hold it, so it is drawn as
+    // a height field for the light (a small upright hollow, a soft fold over it) with a little shade inside
+    const navel = vec2(rest.x.div(.0048), rest.y.sub(NAVEL_Y).div(.0078)), bellyFront = smoothstep(.06, .09, rest.z);
+    const pit = exp(dot(navel, navel).pow(2).negate()).mul(bellyFront);
+    const hood = exp(dot(navel.sub(vec2(0, 1.15)).mul(vec2(.75, 1.9)), navel.sub(vec2(0, 1.15)).mul(vec2(.75, 1.9))).negate()).mul(bellyFront);
+    const hollow = mix(vec3(1), vec3(.66, .54, .50), pit.mul(smoothstep(-.9, .6, navel.y).mul(.55).add(.45)));
     M.body = new THREE.MeshPhysicalNodeMaterial({ roughness: .5, specularIntensity: .62, ior: 1.42 });
-    // her belly button: the base mesh has none and is too coarse there to carve one, so it is drawn in the shading
-    const nx = rest.x.div(.0050), ny = rest.y.sub(1.055).div(.0075), navel = exp(nx.mul(nx).add(ny.mul(ny)).negate()).mul(smoothstep(.05, .08, rest.z));
-    M.body.normalNode = bump(navel.mul(-.0045), float(1));
-    M.body.colorNode = bodyCol; M.body.emissiveNode = glow(bodyCol, float(0));
+    M.body.colorNode = bodyCol.mul(hollow); M.body.emissiveNode = glow(bodyCol.mul(hollow), float(0));
+    M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)), float(1));
     if (face) {
       M.skin.colorNode = vec4(mix(M.skin.colorNode.rgb, bodyCol, collar), 1);
       const away = clamp(dot(normalize(positionView.negate()), normalView), 0, 1).oneMinus(), outer = max(smoothstep(.028, .055, abs(rest.x)), smoothstep(1.565, 1.54, rest.y));   // the front plane keeps the portrait's own shading
       const flash = k => exp(this.skinTone.falloff.mul(away).mul(k).negate());
-      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(flash(float(1)));
+      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(hollow).mul(flash(float(1)));
       M.skin.roughnessNode = mix(dat.r, float(.5), collar);
       M.skin.clearcoatNode = collar.oneMinus().mul(.22);
     }
@@ -540,7 +562,7 @@ export class Claudia {
     const tankAt = smoothstep(1.13, 1.19, rest.y), shoeAt = smoothstep(.36, .30, rest.y);
     const clothed = mix(mix(worn.y, worn.x, tankAt), worn.z, shoeAt);
     M.body.aoNode = mix(attribute('extra', 'vec3').z, ao, clothed);
-    M.body.colorNode = vec4(M.body.colorNode.rgb.mul(navel.mul(-.35).add(1)).mul(mix(float(.62), float(1), smoothstep(.0, .62, M.body.aoNode))), 1);
+    M.body.colorNode = vec4(M.body.colorNode.rgb.mul(mix(float(.62), float(1), smoothstep(.0, .62, M.body.aoNode))), 1);
     M.base.aoNode = ao; M.base.colorNode = color(0x8b8d93).mul(mix(float(.55), float(1), smoothstep(.0, .62, ao)));
     for (const m of [M.skin, M.top, M.pants, M.shoes]) shut(m, m === M.skin ? .38 : .55); shut(M.coat, .5); shut(M.mouth, .3); shut(M.gums, .3); shut(M.teeth, .3);
   }
@@ -576,7 +598,8 @@ export class Claudia {
       this.fitPhotoProfile(base);
       this.fitted = base.slice();
       this.fitSideOutline(base);
-    }
+    } else this.fitted = base.slice();
+    shapeLowerFace(base, this.lowerFaceParams);
     fitNeck(base, this.maps.face);
     this.base = base; this.cur = base.slice(); this.shapes = {};
     for (const [name, mx, len] of this.man.shapes) this.shapes[name] = { i: this.arr('x_' + name + '.i'), d: this.arr('x_' + name + '.d'), k: mx / 32767, len };
@@ -676,8 +699,18 @@ export class Claudia {
     if (!this.maps?.face) return;
     Object.assign(this.profileParams, structuredClone(patch));
     this.skinBump.value = this.profileParams.skinBump / 1000;
+    this.reshape();
+  }
+
+  setLowerFaceParams(patch = {}) {
+    Object.assign(this.lowerFaceParams, patch);
+    this.reshape();
+  }
+
+  reshape() {
     const base = this.fitted.slice();
-    this.fitSideOutline(base); fitNeck(base, true);
+    if (this.maps.face) this.fitSideOutline(base);
+    shapeLowerFace(base, this.lowerFaceParams); fitNeck(base, this.maps.face);
     this.base = base; this.applied = null; this.face(0);
     if (this.hairBuffer) {
       this.hairBuffer.array.set(this.hairRest()); this.hairBuffer.needsUpdate = true;
