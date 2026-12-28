@@ -548,7 +548,10 @@ export class Claudia {
     const sleeve = abs(rest.x).greaterThan(.125).and(along.greaterThan(.035)).and(rest.y.greaterThan(1.09));   // without the height it cut a wedge out of each thigh
     const back = abs(rest.x).lessThan(.3).and(rest.z.lessThan(.0)).and(rest.y.greaterThan(1.1)).and(rest.y.lessThan(1.478));
     const side = abs(rest.x).greaterThan(.088).and(abs(rest.x).lessThan(.3)).and(rest.z.lessThan(.035)).and(rest.y.greaterThan(1.34));
-    const inCoat = sleeve.or(back).or(side).and(coatOn);
+    // the top of her shoulder outside the standing collar: the coat moves with other bone weights there, and Bow and Wave pushed skin through it (#49)
+    const rim = length(vec2(rest.x.div(.083), rest.z.sub(.012).div(.080)));
+    const shoulder = abs(rest.x).greaterThan(.07).and(rim.greaterThan(1.12)).and(abs(rest.x).lessThan(.3)).and(rest.y.greaterThan(1.44));
+    const inCoat = sleeve.or(back).or(side).or(shoulder).and(coatOn);
     const armpit = abs(rest.x).greaterThan(.10).and(abs(rest.x).lessThan(.21)).and(rest.y.greaterThan(1.22)).and(rest.y.lessThan(1.40));
     const inJacket = sleeve.and(abs(rest.x).greaterThan(.2)).or(back.and(rest.y.greaterThan(1.17)).and(rest.y.lessThan(1.44))).or(side).or(armpit).and(jacketOn);
     M.body.opacityNode = select(covered.or(inCoat).or(inJacket), float(0), float(1)); M.body.alphaTest = .5;

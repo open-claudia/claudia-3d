@@ -333,6 +333,9 @@ tb=V0[T0];tb=tb[(tb[:,:,1].max(1)>.95)&(tb[:,:,1].min(1)<1.18)];bc=np.array([(i,
 skin=np.einsum('sk,tkx->tsx',bc,tb).reshape(-1,3);st_=cKDTree(skin);low=np.where((CV[:,1]<1.14)&(aw<.01))[0]
 for _ in range(6):
     d,i=st_.query(CV[low]);CV[low]+=(CV[low]-skin[i])*(np.maximum(.00665-d,0)/np.maximum(d,1e-6))[:,None]
+# at the back of the collar her nape, body and head mesh both, came through the coat as she bent or waved (#49): 6 mm more there
+nape_=sm(.005,-.025,CV[:,2])*sm(1.45,1.47,CV[:,1])*sm(.13,.10,np.abs(CV[:,0]))
+CV+=normals(CV,CT)*(.006*nape_)[:,None]
 cn_=normals(CV,CT)
 L_=[l for l in loops(CT) if len(l)>30];L_.sort(key=len,reverse=True)
 main=L_[0];print('coat loops',[ (len(l),np.round(CV[l].mean(0),2).tolist()) for l in L_])
