@@ -118,14 +118,21 @@ PV=even(PV,PT,30);PV=lap(PV,PT,8,.5);PV=push(PV,.0035);PV,PT,PW=finer(PV,PT,PW,2
 pl=[l for l in loops(PT) if len(l)>30];dp=np.min([todist(PV,l) for l in pl],0)/.011
 V_,T_p,W_,s_=finish(PV,PT,PW,pl);dd=dp[s_];dd[len(PV):]=0
 mesh('pants',V_,T_p,W_,extra={'bind':np.minimum(dd,4)})
-# ---- visible skin only: everything well inside the cloth goes
+# ---- base layer: a plain bra and briefs, so she is never bare when a garment comes off. The page shows each only without the garment over it
+def under_layer(name,f):
+    V,T,W=biggest(*clip(V0,T0,W0,f));V=even(V,T,30);V=lap(V,T,6,.5);V=push(V,.0030);V,T,W=finer(V,T,W,2);V=even(V,T,10);V=push(V,.0022);V=lap(V,T,2,.4);V=push(V,.0018)
+    mesh(name,V,T,four(V,W))
+braf=np.minimum.reduce([neckf-.004,armf-.004,y-1.215,torso*.2,np.where(y>1.38,armf-.004,1),np.where(y<1.51,1,-1)])
+brf=np.minimum.reduce([1.030-.012*np.clip(1-(V0[:,0]/.125)**2,0,1)*sm(-.02,.09,zz)-y,y-(.868+.092*sm(.025,.16,ax)-.018*sm(.02,-.06,zz)),np.where(armw+fing>.4,-1,1)*.01])
+under_layer('bra',braf);under_layer('briefs',brf)
+# ---- skin: the whole body is kept. How far inside each garment a point lies is saved, and the page hides it only while that garment is worn
 fb=cut+.016-y
-under=np.minimum.reduce([armf-.016,neckf-.016,torso*.2,np.where(y<1.46,1,-1),y-hemT-.022])
-under=np.maximum(under,np.minimum.reduce([wl_-.022-y,y-lh-.022,np.where(armw+fing>.4,-1,1)*.01]))
 foot=W0[:,[ix[a+s] for a in('shin','foot','toe') for s in'LR']].sum(1)
-under=np.maximum(under,np.minimum(K_['sock_top']-.02-y,foot-.5))
-f=np.minimum(fb,-under)
-SV,ST,SW=clip(V0,T0,W0,f);SV0=SV
+under=np.stack([np.minimum.reduce([armf-.016,neckf-.016,torso*.2,np.where(y<1.46,1,-1),y-hemT-.022]),   # tank
+    np.minimum.reduce([wl_-.022-y,y-lh-.022,np.where(armw+fing>.4,-1,1)*.01]),                          # shorts
+    np.minimum(K_['sock_top']-.02-y,foot-.5),                                                            # socks and shoes
+    braf-.006,brf-.006],1)
+SV,ST,SA=clip(V0,T0,np.c_[W0,under],fb);SW,SU=SA[:,:NB],SA[:,NB:]
 # ---- clavicle outline: the collarbone ridge, the hollow above it, the notch and the lower SCM, shaped on the skin only
 # (the tank was already cut from the unchanged body, so the clothes stay as they were). scoring/tune_clavicle.py fits the sizes.
 CLAV={'ridge':.0016,'hollow':.0012,'notch':.0018,'below':.0006,'scm':.0006,'yc':1.4405,'slope':-.06,'curve':.35,'wr':.0060,'on':1.}
@@ -155,7 +162,7 @@ def clavicle(V,T,K):
     d=np.where(d>0,d*exposed,d*np.maximum(exposed,K.get('under_in',0.)))
     return V+N*d[:,None]
 SV=clavicle(SV,ST,CLAV)
-mesh('body',SV,ST,four(SV,SW))
+mesh('body',SV,ST,four(SV,SW),extra={'under':SU[:,:3],'base':SU[:,3:]})
 # ---- socks and platform sneakers. Tags: 0 upper, 1 sole, 2 laces, 3 sock
 def sock(s):
     sd=1 if s=='L' else -1;f=np.minimum.reduce([K_['sock_top']-y,y-.075,V0[:,0]*sd-.02,.13-zz]);V,T,W=biggest(*clip(V0,T0,W0,f))
