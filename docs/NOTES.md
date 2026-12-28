@@ -151,3 +151,5 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - Against the traced jaw edge (`measure_lower_face.py`, sheet) it is mixed: chin and lower jaw closer, upper jaw, mouth and chin tip wider (chin tip +5.2 to +10.1%).
 - Tried and dropped: a depth pass from MoGe depth maps (`--ref-depth`, `--model-depth`; SFace fell to 0.72), and holding the jaw still or leaving out the mouth (worse).
 - Rounds past the second drift. The front face is at about the noise level of the landmarks.
+- **Do not merge the micro-fit:** it moves the side view off the sheet's profile portrait. Outline error, sheet px: under chin 0.23 to 0.98, nose tip 0.31 to 0.39, all 0.24 to 0.46 (`scoring/check_profile.py`, camera refitted for `HEAD = .87`; the one in `tuned_profile.json` is stale).
+- A second depth fit on face-only 16-bit MoGe maps was dropped too. Moving the nose tip 4 mm changes the map by only 0.6 to 1.2% of face depth (crop noise 0.9%), so the maps mostly read the photo texture, not the shape. The fit moved the nose off the profile (bridge 0.21 to 0.49).
