@@ -262,7 +262,36 @@ def shoe(s):
     cord(np.array([kn-si*.007,kn+up_*.002,kn+si*.007]),.0045)
     V=np.concatenate(V);T=np.concatenate(T);W=np.zeros((len(V),NB));k=sm(u0+(u1-u0)*.60,u0+(u1-u0)*.76,(V-c)@di);W[:,ix['toe'+s]]=k;W[:,ix['foot'+s]]=1-k
     return V,T,W,np.concatenate(tag),np.c_[(V-c)@di,V[:,1]]
-for name_,make in(('shoes',shoe),('socks',sock)):
+from scipy.spatial import ConvexHull
+def footsock(s):
+    """the whole foot, worn when the sneakers are off: inside them sock() stops at the instep"""
+    sd=1 if s=='L' else -1;q=V0[(W0[:,ix['foot'+s]]+W0[:,ix['toe'+s]]>.5)&(V0[:,0]*sd>0)];tip=q[:,2].max();z0=tip-.068
+    V,T,W=biggest(*clip(V0,T0,W0,np.minimum.reduce([K_['sock_top']-y,V0[:,0]*sd-.02,z0-zz])))
+    # one rounded toe box over her separate toes: rings from the cut to the tip, each on the convex hull of the forefoot
+    q=q[q[:,2]>z0-.012];H=q[ConvexHull(q).vertices];a,b=np.triu_indices(len(H),1)
+    def ring(z):
+        A,B=H[a],H[b];m=(A[:,2]-z)*(B[:,2]-z)<=0;A,B=A[m],B[m];k=((z-A[:,2])/(B[:,2]-A[:,2]+1e-12))[:,None];P=(A+(B-A)*k)[:,:2];h=ConvexHull(P);return P[h.vertices],h.equations
+    l=max(loops(T),key=lambda l:V[l][:,2].mean());l=np.array(l);P0,_=ring(z0);c0=P0.mean(0);th=np.arctan2(*(V[l][:,:2]-c0).T[::-1]);m=len(l)
+    rows=[l];N=14;VV=[V];WW=[W];o=len(V)
+    for i in range(1,N):
+        u=np.sin(i/N*np.pi/2);z=z0+(tip-z0-.001)*u;P,E=ring(z);c=P.mean(0);d=np.c_[np.cos(th),np.sin(th)];r=d@E[:,:2].T
+        t=np.where(r>1e-9,-(E[:,:2]@c+E[:,2])/np.maximum(r,1e-9),np.inf).min(1);X=np.c_[c+d*t[:,None],np.full(m,z)]
+        X=V[l]+(X-V[l])*sm(0,.35,u) if u<.35 else X
+        VV.append(X);rows.append(np.arange(o,o+m));o+=m
+    VV.append(np.r_[ring(tip-.001)[0].mean(0),tip][None]);rows.append(np.full(m,o))
+    V=np.concatenate(VV);W=np.concatenate([W]+[W0[nearest(x)[0][:,0]] for x in VV[1:]])
+    F=np.concatenate([np.stack([p_,r_,np.roll(r_,-1),np.roll(p_,-1)],1) for p_,r_ in zip(rows[:-1],rows[1:])]);Tc=tris(F);Tc=Tc[(Tc[:,0]!=Tc[:,1])&(Tc[:,1]!=Tc[:,2])&(Tc[:,0]!=Tc[:,2])]
+    # wind the cap like the foot: a shared edge runs opposite ways in neighbouring triangles
+    e=set(map(tuple,np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]])))
+    if any((i,j) in e for t_ in Tc for i,j in((t_[0],t_[1]),(t_[1],t_[2]),(t_[2],t_[0]))):Tc=Tc[:,::-1]
+    T=np.concatenate([T,Tc]);V=lap(V,T,3,.5)
+    V=even(V,T,20);V=push(V,.0035);V=lap(V,T,3,.5);V=push(V,.0030)
+    V[:,1]=np.maximum(V[:,1],LIFT)   # her sole stays on the floor
+    n=normals(V,T);an=J('foot'+s);th=np.arctan2(V[:,0]-an[0],V[:,2]-an[2]-.01);h=V[:,1]
+    slouch=.0052*np.abs(np.sin(h*70+.9*np.sin(th+sd)+.6*np.sin(2*th)))**1.6*np.exp(-((h-.178)/.026)**2)+.0012*np.sin(h*120+1.2*np.sin(th*1+2))*sm(K_['sock_top']-.02,K_['sock_top']-.05,h)
+    V=V+n*slouch[:,None];V=cling(V,.0020,sm(K_['sock_top']-.035,K_['sock_top']-.008,V[:,1]));l=[l for l in loops(T) if len(l)>20 and V[l][:,1].mean()>K_['sock_top']-.02]
+    X,T,W,q=finish(V,T,W,l);return X,T,W,np.full(len(X),3.),np.c_[th[q]*.036,X[:,1]]
+for name_,make in(('shoes',shoe),('socks',sock),('footsocks',footsock)):
     _p=[make('L'),make('R')];_o=np.cumsum([0]+[len(a[0]) for a in _p])
     mesh(name_,np.concatenate([a[0] for a in _p]),np.concatenate([a[1]+k for a,k in zip(_p,_o)]),np.concatenate([a[2] for a in _p]),uv=np.concatenate([a[4] for a in _p]),extra={'bind':np.concatenate([a[3] for a in _p])})
 # ---- coat: a smooth shell, open at the front; the skirt below the waist is cloth

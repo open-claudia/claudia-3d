@@ -132,3 +132,9 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - Neck width on the sheet camera, chin to collar, in pixels: 257, 259, 262, 278, 312 at 20 px steps (sheet, read by hand from the second row: 272, 280, 308, 344; main from the second row: 237, 227, 223, 237).
 - The page reshapes the collar skin at runtime (`fitNeck`) but not the tank, so the tank follows the skin as drawn (`follow_collar`). Moving it like the other garments let skin poke through the right strap.
 - Reproduce on main and on this change: `node tests/body.mjs out.jpg` with `--wear=coat`, `--hide=top,pants,socks,shoes`, or `--clip=walk|wave --at=1.4`; `node tests/render.mjs out.jpg --photo-face` for the split view.
+
+## Feet in socks without sneakers (issue #45)
+`sock()` stops at the instep because the sneaker covers the rest, so with the sneakers off her forefoot was missing and the sock's lower half kept the shoe's dark baked shadow.
+- `footsock()` in `pipeline/clothes.py` is a second sock, shown only without sneakers (`layers()` in `app/claudia.js`). It has a rounded toe box over the separate toes, a flat sole and its own contact shadows, so `build.sh` now expects 17.
+- The sock inside the sneakers and every other built array are byte for byte unchanged.
+- Compare: `progress/17-sock-feet.jpg`. Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8 --hide=shoes` (add `--clip=idle --at=.6` for live Stand).

@@ -10,7 +10,7 @@ def _bake():
     _i=np.arange(128)+.5;_ph=np.arccos(1-2*_i/128);_th=np.pi*(1+5**.5)*_i;_D=np.c_[np.cos(_th)*np.sin(_ph),np.cos(_ph),np.sin(_th)*np.sin(_ph)];_D=_D[_D[:,1]>-.75]
     _CS=.0045
     _J=np.concatenate([_A,_oc['jacket']]);_L=np.concatenate([_oc[k] for k in('body','trousers','shoes')])   # the swapped garments are shaded as they are worn
-    for _names,_O in((['h_skin','h_mouth','h_gums','h_teeth','body','top','pants','shoes','socks'],_A),(['coat'],_B),(['jacket'],_J),(['trousers'],_L),(['body','bra','briefs'],_bare)):
+    for _names,_O in((['h_skin','h_mouth','h_gums','h_teeth','body','top','pants','shoes','socks'],_A),(['coat'],_B),(['jacket'],_J),(['trousers'],_L),(['body','bra','briefs'],_bare),(['footsocks'],np.concatenate([_pts(*MESH['footsocks']),_oc['body'],_hp]))):
         _V=[MESH[k][0] for k in _names];_X=np.concatenate(_V);_N=np.concatenate([normals(*MESH[k]) for k in _names]);_s=np.zeros(len(_X));_w=np.zeros(len(_X))
         if _names in(['coat'],['jacket']):_X=_X+_N*.004
         for d_ in _D:

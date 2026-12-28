@@ -603,7 +603,7 @@ export class Claudia {
     this.skinned('h_gums', M.gums, { cast: false }); this.skinned('h_teeth', M.teeth, { cast: false });
     this.skinned('h_tear', M.tear, { cast: false, receive: false });
     this.skinned('h_lash', M.lash, { cast: false, receive: false });
-    this.skinned('bra', M.base, { cast: false }); this.skinned('briefs', M.base, { cast: false }); this.skinned('top', M.top, { cast: false }); this.skinned('pants', M.pants); this.skinned('shoes', M.shoes); this.skinned('socks', M.shoes); this.skinned('coat', M.coat);
+    this.skinned('bra', M.base, { cast: false }); this.skinned('briefs', M.base, { cast: false }); this.skinned('top', M.top, { cast: false }); this.skinned('pants', M.pants); this.skinned('shoes', M.shoes); this.skinned('socks', M.shoes); this.skinned('footsocks', M.shoes); this.skinned('coat', M.coat);
     this.skinned('trousers', M.trousers).visible = false; this.skinned('jacket', M.jacket).visible = false;
     // eyeballs turn about their own centres
     this.eyes = ['L', 'R'].map((s, k) => {
@@ -1206,6 +1206,8 @@ export class Claudia {
   layers() {
     const P = this.parts, body = P.body.visible;
     this.uWorn.value.set(+P.top.visible, +P.pants.visible, +P.trousers.visible); this.uFeet.value.set(+P.socks.visible, +P.shoes.visible);
+    // inside a sneaker the sock stops at the instep; without it she needs the whole foot
+    const bare = P.socks.visible && !P.shoes.visible; P.footsocks.visible = bare; P.socks.geometry.setDrawRange(0, bare ? 0 : Infinity);
     P.bra.visible = body && !P.top.visible; P.briefs.visible = body && !P.pants.visible && !P.trousers.visible;
     return P.shoes.visible ? 0 : SOLE;   // barefoot she stands on the floor, not on the platform soles
   }
