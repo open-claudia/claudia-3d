@@ -144,3 +144,10 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 - Check: `node tests/ground.mjs` plays every move with sneakers, socks and barefoot, and fails below -1 mm.
 - Costs about 0.8 ms a frame (headless Linux). The knee bends up to 17 degrees more in Dance and Walk.
 - Still there: both feet are off the floor at times in Dance (up to 38 mm) and Bow (47 mm).
+
+## Skin through the coat's shoulder and collar (issue #49)
+In Bow, two bits of shoulder skin came through the coat beside the standing collar. Wave did the same at the back of the collar. Compare: `progress/19-coat-shoulder.jpg`.
+- The coat bends there with different bone weights from the skin, so it ends up 2 to 5 mm inside her.
+- `app/claudia.js` now also hides skin on the top of her shoulder outside the collar (`shoulder`) while the coat is worn.
+- At the back of the collar the coat is 6 mm further out (`nape_` in `pipeline/clothes.py`). Masking didn't work there: it also hid neck skin seen inside the collar, and the head mesh came through too.
+- Checked in Bow at 1, 1.9, 2 and 2.1 s, Wave at 0.7, 1.4 and 2.2 s, and Stand. Other moves not checked.
