@@ -3,21 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewer-version" content="BUILD_VERSION">
 <title>Claudia, live</title>
 <meta name="claude:search" content="A live 3D character studio: Claudia, the open character from claudia.gallery, rigged and animated in the browser with three.js and WebGPU. Pick motions and expressions, type a line for her to say, change her coat and lighting, take her apart into layers, and wipe between the model and her reference sheet. Full-screen photo-studio look with a side panel. Also: 3D avatar, character viewer, hair simulation demo.">
 <link rel="icon" href="favicon.ico">
-<link rel="stylesheet" href="studio.css">
-<script type="importmap">{"imports":{"three":"./vendor/three/build/three.webgpu.js","three/webgpu":"./vendor/three/build/three.webgpu.js","three/tsl":"./vendor/three/build/three.tsl.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+<link rel="stylesheet" href="studio.css?v=BUILD_VERSION">
+<script type="importmap">{"imports":{
+  "./studio.js":"./studio.js?v=BUILD_VERSION",
+  "./ui.js":"./ui.js?v=BUILD_VERSION",
+  "./claudia.js":"./claudia.js?v=BUILD_VERSION",
+  "./updates.js":"./updates.js?v=BUILD_VERSION",
+  "three":"./vendor/three/build/three.webgpu.js","three/webgpu":"./vendor/three/build/three.webgpu.js","three/tsl":"./vendor/three/build/three.tsl.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
 <main id="stage" aria-label="Claudia in 3D. Drag to turn, scroll or pinch to zoom."></main>
 <header id="head"><h1>Claudia</h1><p id="status">Live in your browser</p></header>
 <div id="sheet" hidden>
-  <div id="wipe"><img id="ref" src="assets/ref.jpg" alt="Claudia's face on her official reference sheet"></div><i id="wipeLine"></i>
+  <div id="wipe"><img id="ref" src="assets/ref.jpg?v=BUILD_VERSION" alt="Claudia's face on her official reference sheet"></div><i id="wipeLine"></i>
   <div id="wipeBar"><span>Her sheet</span><input id="wipeAt" type="range" min="0" max="100" value="50" aria-label="Wipe between the reference sheet and the model"><span>The model</span></div>
 </div>
 <nav id="view" aria-label="Camera"><button id="shot-face" type="button">Face</button><button id="shot-bust" type="button">Bust</button><button id="shot-full" type="button">Full</button><button id="compare" type="button" aria-pressed="false">Compare with her sheet</button></nav>
 <aside id="panel" aria-label="Studio controls">
+  <div id="update" role="status" hidden><span>Update ready</span><button type="button" class="main">Update now</button></div>
   <div id="tabs" role="tablist" aria-label="Controls"></div>
   <div id="cards">
     <section id="card-move" data-tab="Move"><h2>Move</h2><div class="chips" id="moves"></div>
@@ -40,6 +47,6 @@
 (() => { const fail = e => { const w = document.getElementById('wait'); if (!w) return; w.classList.add('failed'); document.getElementById('waitText').textContent = "She couldn't start here. This page needs a browser with WebGPU or WebGL 2 turned on. Try a current Chrome, Edge or Safari, then reload. (" + (e?.message || e || 'unknown error') + ')'; };
   addEventListener('error', e => fail(e.error || e.message)); addEventListener('unhandledrejection', e => fail(e.reason)); })();
 </script>
-<script type="module" src="studio.js"></script>
+<script type="module" src="studio.js?v=BUILD_VERSION"></script>
 </body>
 </html>

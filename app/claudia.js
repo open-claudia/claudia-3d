@@ -245,13 +245,16 @@ export class Claudia {
   async load(base = 'assets/', progress, { photoFace = false } = {}) {
     const loader = new THREE.TextureLoader();
     // The model files are rebuilt under the same names, and GitHub Pages lets a browser reuse them for 10 minutes.
-    // Check both with the server every time, so an old face or a mismatched pair is never loaded.
+    // Each release stamps its own version on every asset URL, so a new release never reuses an old file from the cache.
+    // Check the model files with the server every time as well, so an old face or a mismatched pair is never loaded.
     const fresh = { cache: 'no-cache' };
+    const stamp = '?v=' + (document.querySelector('meta[name="viewer-version"]')?.content ?? '');
+    const asset = name => base + name + stamp;
     const [man, mot, bin, motion, skin, skin2, face] = await Promise.all([
-      fetch(base + 'claudia.json', fresh).then(r => r.json()), fetch(base + 'motion.json').then(r => r.json()),
-      bytes(base + 'claudia.data.json', progress, fresh), bytes(base + 'motion.data.json', progress),
-      loader.loadAsync(base + 'skin.jpg'), loader.loadAsync(base + 'skin2.jpg'),
-      photoFace ? loader.loadAsync(base + 'photo-face.png') : null]);
+      fetch(asset('claudia.json'), fresh).then(r => r.json()), fetch(asset('motion.json'), fresh).then(r => r.json()),
+      bytes(asset('claudia.data.json'), progress, fresh), bytes(asset('motion.data.json'), progress, fresh),
+      loader.loadAsync(asset('skin.jpg')), loader.loadAsync(asset('skin2.jpg')),
+      photoFace ? loader.loadAsync(asset('photo-face.png')) : null]);
     this.man = man; this.mot = mot; this.motion = motion;
     this.arr = n => { const [o, l, t] = man.arrays[n]; return new TYPES[t](bin, o, l); };
     skin.colorSpace = THREE.SRGBColorSpace;
@@ -1076,7 +1079,7 @@ export class Claudia {
     }
   }
 
-  stepSkirt(dt, reset) {
+  stepSkirt(dt, reset = false) {
     const S = this.sk, { C, R, p, o } = S; this.anchors();
     const cap = this.legs(), hips = this.bone.hips.matrixWorld;
     if (reset) { const d = [S.top[0] - S.anchor[0], S.top[1] - S.anchor[1], S.top[2] - S.anchor[2]]; for (let i = 0; i < p.length; i++) p[i] = S.rest[i] + d[i % 3]; o.set(p); }
@@ -1349,6 +1352,8 @@ export class Claudia {
     const reset = this.resetSim; this.resetSim = false;
     this.acc = Math.min((this.acc ?? 0) + dt, .05); let steps = 0; const step = 1 / 60; while (this.acc >= step - 1e-4) { this.acc -= step; steps++; }
     if (reset) steps = Math.max(steps, 1);
+    // A reset drops the coat skirt on the pose she is in now and lets it settle before anything is drawn, so restoring a pose never shows it cutting through her
+    if (reset && this.parts.skirt.visible) for (let i = 0; i < 120; i++) this.stepSkirt(step, i === 0);
     const head = (n, r, p) => this.ball[n].set(p.x, p.y, p.z, r);
     head(0, .083 * HEAD, at('head', 0, 1.69+.02 - h.y, .008 - h.z)); head(1, .080 * HEAD, at('head', 0, 1.683+.02 - h.y, .058 - h.z)); head(2, .058 * HEAD, at('head', 0, 1.60+.02 - h.y, .072 - h.z)); head(3, .052, at('neck', 0, .03, .0));
     const co = this.parts.coat.visible ? .022 : this.parts.jacket.visible ? .016 : 0; head(4, .070 + co, at('armL', -.03, .0, 0)); head(5, .070 + co, at('armR', .03, .0, 0)); head(6, .062 + co, at('neck', 0, -.03, .0));
@@ -1356,7 +1361,7 @@ export class Claudia {
     for (let i = 1; i <= steps; i++) {
       const t = i / steps; U.compose(v.lerpVectors(a, b, t), qa.clone().slerp(qb, t), one); this.uTime.value += step;
       if (this.gpu) { if (reset && i === 1) this.renderer.compute(this.hairInit); if (this.hair.visible) this.renderer.compute(this.hairStep); }
-      if (this.parts.skirt.visible) this.stepSkirt(step, reset && i === 1);
+      if (this.parts.skirt.visible) this.stepSkirt(step);
     }
     U.copy(now); if (steps) last.copy(now);
     this.uClip.value.copy(this.parts.clip.position).applyMatrix4(U); this.uClipN.value.set(0, 0, 1).applyQuaternion(this.parts.clip.quaternion).transformDirection(U);
