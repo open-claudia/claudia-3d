@@ -120,6 +120,10 @@ The frozen pose (Compare with her sheet, and `tests/body.mjs`) reset the hips an
 - Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8` (add `--hide=shoes` for barefoot, `--clip=idle --at=.6` for live Stand). It prints `clearanceMm`.
 - The Compare view's picture is unchanged, pixel for pixel: the legs are out of frame.
 
+## Thigh cutouts under the open coat (issue #43)
+The mask that hides her arms inside the coat sleeves also caught both thighs, so the skirt showed through as two black strips, with briefs or shorts. #37 did not change it. #34's height limit on that mask (y 1.09) fixed it.
+- Check: `node tests/thighs.mjs out.jpg` (add `--webgl`). It fails if the mask removes thigh pixels: about 6300 before #34, 0 after.
+- Compare: `progress/16-thigh-cutouts.jpg`.
 ## Proportions (issue #42)
 `pipeline/shape.py` reshapes the finished rest-pose body, garments and skirt anchors in one pass, so layers keep their spacing. No joint moves. Compare: `progress/16-proportions-*.jpg`.
 - Arsen chose a smaller head over wider shoulders: `HEAD` went from .93 to .87 and the shoulder width is unchanged. This overlaps issue #27.
