@@ -53,7 +53,7 @@ def fit_neck(V,photo_):
     c=(.045 if photo_ else .065)-.048;o=V[:,2]-.015;d=np.hypot(x,o);b=np.where(on,sm(1.445,1.504,y)*(1-sm(1.518,1.544,y))*(1-sm(.074,.128,d))*(1-sm(.074,.097,V[:,2])),0);k=(.048+np.maximum(0,1.504-y)*(.32+.68*sm(.05,.092,d)))/np.maximum(d,.001)
     X=x+b*(x*k-x);side=np.abs(X);X=X+np.where(on,np.sign(X)*.028*np.exp(-((y-1.498)/.017)**2)*sm(.022,.052,side)*(1-sm(.05,.11,side))*(1-sm(.074,.097,V[:,2])),0)
     if photo_:   # neckSide in app/claudia.js
-        side=np.abs(X);Y=[1.470,1.495,1.502,1.511,1.520,1.529,1.539,1.556];d_=np.where(X>0,np.interp(y,Y,[0,-.003,0,-.002,-.0015,-.002,-.007,0]),np.interp(y,Y,[0,.011,.014,.013,.011,.007,.004,0]))
+        side=np.abs(X);Y=[1.470,1.495,1.502,1.511,1.520,1.529,1.539,1.556];d_=np.where(X>0,np.interp(y,Y,[0,-.003,0,-.002,-.0015,-.002,-.004,0]),np.interp(y,Y,[0,.011,.014,.013,.011,.007,.004,0]))
         X=X+np.where(on,np.sign(X)*d_*sm(.022,.048,side)*(1-sm(.07,.12,side))*(1-sm(.074,.097,V[:,2])),0)
     return np.c_[X,y,z+b*(c+o*k-z)]
 def fair(V,T,w=.012,reach=.022):

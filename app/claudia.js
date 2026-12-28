@@ -227,7 +227,7 @@ const NECK_FLARE = .028;   // each side at the base of the neck; fit_neck in pip
 // Outward metres by rest height, for picture left (x < 0) and picture right.
 const NECK_Y = [1.470, 1.495, 1.502, 1.511, 1.520, 1.529, 1.539, 1.556];
 const NECK_LEFT = [0, .011, .014, .013, .011, .007, .004, 0];
-const NECK_RIGHT = [0, -.003, 0, -.002, -.0015, -.002, -.007, 0];
+const NECK_RIGHT = [0, -.003, 0, -.002, -.0015, -.002, -.004, 0];
 function neckSide(y, right) {
   const table = right ? NECK_RIGHT : NECK_LEFT, i = NECK_Y.findIndex(knot => knot > y);
   return i <= 0 ? 0 : table[i - 1] + (table[i] - table[i - 1]) * smooth(NECK_Y[i - 1], NECK_Y[i], y);
