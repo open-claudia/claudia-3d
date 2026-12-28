@@ -72,13 +72,21 @@ Black shorts showed through the grey coat at the front of the skirt, the inner t
 Before, the skin under the tank, shorts, socks and shoes was cut away, so taking them off showed holes.
 - `body` is now the whole body. It carries how far each point lies inside each garment (`body.under`, `body.base`); `app/claudia.js` hides it only while that garment is worn.
 - `bra` and `briefs` are a plain base layer, shown only without the tank or shorts, so she is never bare. Keep them in any render you share.
-- Set `parts.top`, `parts.pants` or `parts.shoes` invisible to take it off; the rest follows (`layers()`). Without shoes she drops 36 mm, the height of the platform soles.
+- Set `parts.top`, `parts.pants` (shorts), `parts.trousers`, `parts.socks` or `parts.shoes` invisible to take it off, or call `dress()`; the rest follows (`layers()`). Without shoes she drops 36 mm, the height of the platform soles.
 - Skin has two sets of contact shadows: `body.ao` clothed, `body.bare` with nothing worn.
-- The body mesh can take no more vertex attributes: WebGPU allows eight buffers, and a ninth draws the whole frame black.
+- The body mesh can take no more vertex attributes: WebGPU allows eight buffers, and a ninth draws the whole frame black. `under` and `extra` are both full (four values each).
 - `node tests/body.mjs out.jpg --hide=top,pants,shoes` draws front, three-quarter, side and back.
 
-Left for issue #29: pants and jacket, more garments to swap, socks separate from shoes, a UI switch for the base layer if wanted, and skin hiding for new garments (today one field per garment, built in `pipeline/clothes.py`).
 Known before this change and still there: with `?photoFace=0`, a jagged colour edge where the head meets the neck.
+
+## Wardrobe (issue #29)
+The Wear tab swaps each slot live: top (tank or none), bottom (shorts, trousers or none), socks, sneakers, outer (coat, jacket or none). Compare: `progress/14-wardrobe.jpg`.
+- Order, inner to outer: skin, bra and briefs, tank, shorts or trousers over socks, shoes, coat or jacket.
+- The bra and briefs have colour swaps and no off switch. The issue lists them as removable; this keeps her never bare.
+- `trousers` and `jacket` are built in `pipeline/clothes.py`. The part called `pants` is still the shorts.
+- Clipping is handled per case in `app/claudia.js`: the skin, tank and trousers are hidden where an outer layer covers them, and the coat skirt's leg capsules grow by 14 mm over trousers. A new garment needs its own rule.
+- The jacket is a plain cropped shape with banded edges: no collar, pockets or zip.
+- Reproduce: `node tests/body.mjs out.jpg --wear=trousers,jacket` (or `coat`, with `--clip=walk --at=1.4`).
 
 ## Bangs, streak and star clip (issue #23)
 All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-clip.jpg` (photo, before, after).

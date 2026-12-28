@@ -1,5 +1,5 @@
 // Turnaround sheet of her body from front, three-quarter, side and back.
-// Usage: node tests/body.mjs out.jpg [--hide=top,pants] [--clay] [--rest] [--y=.9 --dist=5.2] [--clip=dance --at=2]
+// Usage: node tests/body.mjs out.jpg [--wear=trousers,jacket] [--hide=top,pants] [--clay] [--rest] [--y=.9 --dist=5.2] [--clip=dance --at=2]
 import { chromium } from './node_modules/playwright-core/index.mjs'; import fs from 'node:fs'; import path from 'node:path'; import { serve } from '../serve.mjs';
 const opt = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => [a.slice(2).split('=')[0], a.split('=')[1] ?? true]));
 const out = process.argv.slice(2).find(a => !a.startsWith('--')) ?? 'body.jpg';
@@ -13,6 +13,9 @@ await page.waitForFunction('window.READY', null, { timeout: 60000 });
 const shots = await page.evaluate(async o => {
   const { C, THREE, camera, controls, aim, run } = window, out = [];
   C.wear(false);
+  const wear = (o.wear ?? '').split(',');
+  if (wear.includes('trousers')) C.dress({ bottom: 'trousers' });
+  for (const k of ['coat', 'jacket']) if (wear.includes(k)) C.wear(k);
   for (const k of (o.hide ?? '').split(',').filter(Boolean)) C.parts[k].visible = false;
   if (o.clay) { const m = new THREE.MeshStandardNodeMaterial({ color: 0x9a9a9a, roughness: .65, side: THREE.DoubleSide }); for (const k of ['body', 'h_skin']) C.parts[k].material = m; }
   if (o.clip) { C.play(o.clip, .01); run(+(o.at ?? 1)); } else { C.frozen = true; C.lookAmount = 0; run(.6); }

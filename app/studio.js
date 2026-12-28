@@ -35,7 +35,7 @@ export const LIGHTS = {
   stage: { name: 'Stage', paper: 0x1c1b20, key: [0xffe3cf, 2.9, 1.3, 1.5, 1.6], fill: [0x6f8dff, .55, -2, .2, 1], rim: [0xff8a55, 3.6, -1.6, 1.0, -1.7], amb: .16, env: .16 },
 };
 export const claudia = new Claudia(renderer);
-const total = 18510200; let got = 0;
+const total = 21441352; let got = 0;
 await claudia.load('assets/', n => {
   got += n; $('waitBar').style.width = Math.min(100, got / total * 100) + '%';
   $('waitText').textContent = got < total ? `Loading her, ${(got / 1e6).toFixed(1)} of ${(total / 1e6).toFixed(1)} MB` : 'Putting her together';
@@ -61,11 +61,11 @@ function size() { const w = stage.clientWidth || innerWidth, h = stage.clientHei
 const grain = () => { claudia.uPixel.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (stage.clientHeight * renderer.getPixelRatio() || 1); };
 size.steps = devicePixelRatio >= 1.75 ? [1, 1.4, Math.min(devicePixelRatio, 2.25)] : [.8, 1, 1.5, 2]; size.level = 2; size(); setLight('flash'); frame('face');
 // ---- the sheet's own camera, recovered while fitting the face
-let wore = true;
+let wore = 'coat';
 export function compare(on) {
   if (on === comparing) return;
   comparing = on; claudia.frozen = on; controls.enabled = !on; claudia.mood = {}; $('sheet').hidden = !on;
-  if (on) wore = claudia.parts.coat.visible; claudia.wear(on ? false : wore);
+  if (on) wore = claudia.outfit.outer; claudia.wear(on ? null : wore);
   if (on) { camera.userData.keep = [camera.position.clone(), camera.fov]; fitSheet(); } else { camera.up.set(0, 1, 0); camera.fov = camera.userData.keep[1]; camera.clearViewOffset(); camera.updateProjectionMatrix(); camera.position.copy(camera.userData.keep[0]); controls.update(); }
 }
 export function fitSheet() {
