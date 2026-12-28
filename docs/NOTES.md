@@ -61,6 +61,14 @@ The body mesh has points about 1 cm apart there, too coarse for a navel, so `app
 - `setup-pipeline.sh` has been run with Python 3.12. A full rebuild takes about a minute and draws an identical picture, though some asset files differ in their last digits from the cloud build.
 - The page opens on the Bust view. The lower coat button is partly buried in the skirt.
 
+## Bangs, streak and star clip (issue #23)
+All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-clip.jpg` (photo, before, after).
+- Fringe: smaller tufts, each guide's end trimmed by a different amount (`bangFeather`), and tips that thin out.
+- Streak: darker and lighter locks and a soft white highlight, so it shades like the black around it.
+- Star clip: moved to where the photo has it, bedded in the hair, which the hair shader presses down under it (no strands across its face) and shades beneath it.
+- Sheet view against main with #20, software WebGPU on Linux (no real GPU): SFace 0.72 to 0.72 with photoFace, 0.34 to 0.34 without. Without it, landmark error went 1.2% to 1.4%, mostly brows; cause not checked.
+- Still five arms, as in the photo. `reference/canon.txt` says eight.
+
 ## Lower face width (issue #2)
 `shapeLowerFace` in `app/claudia.js` narrows the chin (6%), mid-jaw (2.5%) and lips (3.5%), at runtime, in both modes. No asset rebuild.
 - Check with `.venv/bin/python scoring/measure_lower_face.py renders/lower-face.jpg`. It compares against hand-traced jaw edges (`scoring/lower_face_trace.json`) of the sheet portrait and video frame 0.
