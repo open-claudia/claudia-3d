@@ -180,7 +180,7 @@ For a new character, the head starts from the ICT-FaceKit fit to MediaPipe landm
 
 Then rebuild the photo overlay (README):
 
-    node tests/render.mjs renders/photo-face-baseline.jpg --face-projection=pipeline/t/photo-face-projection.json
+    node tests/render.mjs renders/photo-face-baseline.jpg --plain --face-projection=pipeline/t/photo-face-projection.json
     .venv/bin/python pipeline/photo_face.py renders/photo-face-baseline.jpg pipeline/t/photo-face-projection.json
     node tests/render.mjs renders/photo-face.jpg --photo-face
 
@@ -431,7 +431,7 @@ Picture: `renders/hair-outline-overlay.png`.
 
 **Commands** (README order):
 
-    node tests/render.mjs renders/photo-face-baseline.jpg --face-projection=pipeline/t/photo-face-projection.json
+    node tests/render.mjs renders/photo-face-baseline.jpg --plain --face-projection=pipeline/t/photo-face-projection.json
     .venv/bin/python pipeline/photo_face.py renders/photo-face-baseline.jpg pipeline/t/photo-face-projection.json
     .venv/bin/python scoring/tune_skin.py [--rounds 7] [--refit-camera] [--apply]
     node tests/render.mjs renders/photo-face.jpg --photo-face
@@ -637,7 +637,7 @@ Run these in the live repository after merging, and only when no other build is 
 
 2. **Render test, both modes:**
 
-       node tests/render.mjs renders/check-normal.jpg
+       node tests/render.mjs renders/check-normal.jpg --plain
        node tests/render.mjs renders/check-photoface.jpg --photo-face
 
    Each prints JSON with `outsideRequests` and `errors`. Both must be empty, and the exit code must be 0. `tests/render.mjs` records page errors; `tests/live_talk.mjs` records page errors and console errors.
@@ -683,7 +683,7 @@ Run these in the live repository after merging, and only when no other build is 
 | Live talking | `uv run pipeline/live_talk_train.py pipeline/t/talk/speech/LibriSpeech app/live-talk`; `node tests/live_talk.mjs` | browser GRU in `app/live-talk/listener.js` | `app/live-talk/net.bin`, `net.json` | Pass 2 live: open 0.617, width 0.685, jaw 0.630; late 0.043 s |
 | Voice clone | `invert.py`, `invert2.py`, `fit_dp.py`, `ev2.py`, `wer3.py` | `voice-clone/web/test.mjs` | `voice-clone/claudia.json` | Style recovered; WebGPU demo runs offline |
 | Scoring | `.venv/bin/python scoring/score.py render.jpg`; `.venv/bin/python scoring/talk_sync.py ref.mp4 render.mp4` | – | – | Same-person threshold 0.363 |
-| Gates | `./build.sh`; `node tests/render.mjs out.jpg [--photo-face]` | – | – | 10 `ao` lines; 0 errors; 0 outside requests |
+| Gates | `./build.sh`; `node tests/render.mjs out.jpg [--plain]` | – | – | 10 `ao` lines; 0 errors; 0 outside requests |
 
 ### Checklist for a new reference character sheet
 

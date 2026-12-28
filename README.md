@@ -8,7 +8,7 @@ Double-click `start.command`, or run `./start.command` and open http://localhost
 
 Add `?webgl` to the address to force the simpler WebGL 2 version, where the hair is styled but not simulated.
 
-Add `?photoFace` to try the photo overlay on the animated head. This mode uses the local reference portrait with a feathered mask around the eyes, mouth and hairline.
+The photo overlay on the animated head is on by default; add `?photoFace=0` to see her without it. This mode uses the local reference portrait with a feathered mask around the eyes, mouth and hairline.
 
 ## Make her speak
 
@@ -50,7 +50,7 @@ The voice style `claudia.json` isn't published with this project, so without you
 
 After changing the head, rebuild the experimental overlay from a fresh baseline:
 
-    node tests/render.mjs renders/photo-face-baseline.jpg --face-projection=pipeline/t/photo-face-projection.json
+    node tests/render.mjs renders/photo-face-baseline.jpg --plain --face-projection=pipeline/t/photo-face-projection.json
     .venv/bin/python pipeline/photo_face.py renders/photo-face-baseline.jpg pipeline/t/photo-face-projection.json
     node tests/render.mjs renders/photo-face.jpg --photo-face
 
