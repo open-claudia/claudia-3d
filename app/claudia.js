@@ -37,6 +37,8 @@ const bump = Fn(([h, k]) => {
   return normalize(n.mul(abs(det)).sub(g));
 });
 
+// height of her navel in metres, just above the waist of the shorts, as on the sheet
+const NAVEL_Y = 1.112;
 // her head against her shoulders, measured from the photo
 export const HEAD = .93;
 
@@ -420,13 +422,20 @@ export class Claudia {
     const fk = smoothstep(.62, .80, mx_noise_float(rest.mul(330))).mul(smoothstep(1.2, 1.36, rest.y)).mul(.30);
     // same base colour as the painted head where the two meet
     const bodyCol = mix(mix(color(0xbd8a77), color(0xb07c68), clamp(tone.mul(.5).add(.12), 0, .5).mul(smoothstep(1.50, 1.44, rest.y))), color(0xb07a58), fk.mul(smoothstep(1.50, 1.46, rest.y))).mul(this.skinTone.body);
+    // her navel, between the tank and the shorts: the body mesh is far too coarse to hold it, so it is drawn as
+    // a height field for the light (a small upright hollow, a soft fold over it) with a little shade inside
+    const navel = vec2(rest.x.div(.0048), rest.y.sub(NAVEL_Y).div(.0078)), bellyFront = smoothstep(.06, .09, rest.z);
+    const pit = exp(dot(navel, navel).pow(2).negate()).mul(bellyFront);
+    const hood = exp(dot(navel.sub(vec2(0, 1.15)).mul(vec2(.75, 1.9)), navel.sub(vec2(0, 1.15)).mul(vec2(.75, 1.9))).negate()).mul(bellyFront);
+    const hollow = mix(vec3(1), vec3(.66, .54, .50), pit.mul(smoothstep(-.9, .6, navel.y).mul(.55).add(.45)));
     M.body = new THREE.MeshPhysicalNodeMaterial({ roughness: .5, specularIntensity: .62, ior: 1.42 });
-    M.body.colorNode = bodyCol; M.body.emissiveNode = glow(bodyCol, float(0));
+    M.body.colorNode = bodyCol.mul(hollow); M.body.emissiveNode = glow(bodyCol.mul(hollow), float(0));
+    M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)), float(1));
     if (face) {
       M.skin.colorNode = vec4(mix(M.skin.colorNode.rgb, bodyCol, collar), 1);
       const away = clamp(dot(normalize(positionView.negate()), normalView), 0, 1).oneMinus(), outer = max(smoothstep(.028, .055, abs(rest.x)), smoothstep(1.565, 1.54, rest.y));   // the front plane keeps the portrait's own shading
       const flash = k => exp(this.skinTone.falloff.mul(away).mul(k).negate());
-      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(flash(float(1)));
+      M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(hollow).mul(flash(float(1)));
       M.skin.roughnessNode = mix(dat.r, float(.5), collar);
       M.skin.clearcoatNode = collar.oneMinus().mul(.22);
     }

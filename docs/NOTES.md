@@ -47,6 +47,9 @@ Her outer eye sockets, temples and upper cheeks sat too far forward, which left 
 - Score the finished page, not the tuner's own pose: the two disagreed by about 0.01 to 0.02.
 - `tests/render.mjs` without `--photo-face` now asks for `photoFace=0`. The page turns photoFace on by default, so a "fresh baseline" already had the photo on it and a rebuilt overlay scored 0.52.
 
+## Navel (issue #26)
+The body mesh has points about 1 cm apart there, too coarse for a navel, so `app/claudia.js` draws it in the skin material: a shaded hollow about 10 by 16 mm with a soft fold above, at `NAVEL_Y` = 1.112 m, just above the shorts as on the sheet. No asset rebuild. It changes the lighting and shade only, not the outline, and the clay layer view doesn't show it.
+
 ## Known gaps
 - The strip beside the far eye and the side-view lid and brow angles are closer but not at the photo yet.
 - Mouth shape is slightly worse than in the first version. Eyelids and face depth need work; the sheet's angled photos (`crop_q1` to `crop_q3`) can guide depth.
