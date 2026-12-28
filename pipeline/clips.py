@@ -60,7 +60,7 @@ for n,(D,r,lp,sp) in out.items():
 # finger curl axes
 ax={}
 for s in'LR':
-    pn=np.cross(rest[ix['f21'+s]]-rest[ix['hand'+s]],rest[ix['f51'+s]]-rest[ix['hand'+s]]);pn/=np.linalg.norm(pn);pn*=1 if s=='L' else -1
+    pn=np.cross(rest[ix['f21'+s]]-rest[ix['hand'+s]],rest[ix['f51'+s]]-rest[ix['hand'+s]]);pn/=np.linalg.norm(pn);pn*=-1 if s=='L' else 1  # +curl must close the fingers toward the palm, so pn points at the palm
     for f in range(1,6):
         for k in(1,2,3):
             a=rest[ix[f'f{f}{min(k+1,3)}{s}']]-rest[ix[f'f{f}{min(k,2)}{s}']];c=np.cross(a/np.linalg.norm(a),pn);ax[f'f{f}{k}{s}']=np.round(c/np.linalg.norm(c),4).tolist()

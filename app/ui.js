@@ -173,7 +173,7 @@ function restore(s) {
   if (Object.hasOwn(LIGHTS, s.light)) light(s.light);
   if (Object.hasOwn(MOVES, s.clip)) {
     move(s.clip);
-    C.time = s.time; C.clock = s.clock; C.fade = 1;
+    C.time = s.time; C.clock = s.clock; C.fade = 1; C.resetSim = true;
   }
   C.mood = s.mood; press($('moods'), s.preset);
   for (const [k, i] of Object.entries(amount)) i.value = s.amounts[k] ?? 0;
