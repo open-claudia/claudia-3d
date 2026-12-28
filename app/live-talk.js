@@ -25,7 +25,7 @@ async function build() {
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(room, .03).texture; scene.environmentIntensity = .34;
   scene.background = await new THREE.TextureLoader().loadAsync(HOME + 'plate.jpg'); scene.background.colorSpace = THREE.SRGBColorSpace;
   let got = 0; [listener, track] = await Promise.all([Listener.load(HOME), fetch(HOME + 'track.json').then(r => r.json()), claudia.load('assets/', n => { got += n; $('wait').textContent = `Loading her, ${(got / 1e6).toFixed(0)} MB`; }, { photoFace: params.get('photoFace') !== '0' })]);
-  scene.add(claudia.root); claudia.curlSign = 1; claudia.uLight.amb.value.setScalar(.32); claudia.frozen = true; claudia.wear(true);
+  scene.add(claudia.root); claudia.uLight.amb.value.setScalar(.32); claudia.frozen = true; claudia.wear(true);
   for (const k of ['h_mouth', 'h_sock']) Object.assign(claudia.parts[k].material, { roughness: 1, specularIntensity: 0, envMapIntensity: 0 });
   for (const k of ['h_teeth', 'h_gums']) Object.assign(claudia.parts[k].material, { clearcoat: 0, roughness: .7, specularIntensity: .15, envMapIntensity: .2 });
   const gaze = claudia.gaze.bind(claudia), q = new THREE.Quaternion(), e = new THREE.Euler(), turn = (b, x, y, z) => b.quaternion.multiply(q.setFromEuler(e.set(x, y, z, 'YXZ'))), B = claudia.bone;
