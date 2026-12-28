@@ -1111,10 +1111,12 @@ export class Claudia {
     this.bone.armL.quaternion.premultiply(T.q.setFromAxisAngle(T.v.set(0, 0, 1), this.abduct)); this.bone.armR.quaternion.premultiply(T.q.setFromAxisAngle(T.v.set(0, 0, 1), -this.abduct));
     // relaxed hands
     const open = this.open = damp(this.open ?? 0, { wave: 1, shrug: .6, talk: .35, dance: .3 }[this.clip] ?? 0, 6, dt || 1);
-    const rest = this.rest = damp(this.rest ?? 1, this.clip === 'idle' ? 1 : 0, 6, dt || 1);   // standing, the hands curl and close a little more
+    const rest = this.rest = damp(this.rest ?? 1, this.clip === 'idle' ? 1 : 0, 6, dt || 1);   // standing, the fingers sit a little closer together
     for (const s of 'LR') for (let f = 1; f <= 5; f++) for (let k = 1; k <= 3; k++) {
-      const n = `f${f}${k}${s}`, a = f === 1 ? [.10, .14, .20][k - 1] : ([.26, .42, .30][k - 1] + (f - 2) * .055 + rest * ([.18, .06, -.10][k - 1] - (f - 2) * .02)) * (1 - open * .85) + .03 * Math.sin(this.clock * .9 + f);
-      this.bone[n].quaternion.setFromAxisAngle(T.v.fromArray(this.mot.curl[n]), a * (this.curlSign ?? 1));
+      // Added to the model's own slight curl; negative bends toward the palm. Open hands (waving) flatten out.
+      const n = `f${f}${k}${s}`, curl = f === 1 ? [0, .06, .08][k - 1] : [.08, .10, .08][k - 1] + (f - 2) * [.045, .055, .03][k - 1];
+      const a = curl * (1 - open) + (f === 1 ? 0 : [-.18, -.16, 0][k - 1]) * open + .02 * Math.sin(this.clock * .9 + f);
+      this.bone[n].quaternion.setFromAxisAngle(T.v.fromArray(this.mot.curl[n]), -a);
       if (k === 1) this.bone[n].quaternion.premultiply(this.gather(f, s, open, rest));
     }
     if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); }
