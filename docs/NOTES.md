@@ -66,7 +66,7 @@ All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-cl
 - Fringe: smaller tufts, each guide's end trimmed by a different amount (`bangFeather`), and tips that thin out.
 - Streak: darker and lighter locks and a soft white highlight, so it shades like the black around it.
 - Star clip: moved to where the photo has it, bedded in the hair, which the hair shader presses down under it (no strands across its face) and shades beneath it.
-- Front SFace of the photoFace sheet view 0.73 to 0.75 (software WebGPU on Linux, not checked on a real GPU).
+- Sheet view against main with #20, software WebGPU on Linux (no real GPU): SFace 0.72 to 0.72 with photoFace, 0.34 to 0.34 without. Without it, landmark error went 1.2% to 1.4%, mostly brows; cause not checked.
 - Still five arms, as in the photo. `reference/canon.txt` says eight.
 
 ## Lower face width (issue #2)
