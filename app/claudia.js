@@ -142,6 +142,21 @@ const curve = (knots, v, at) => {
 // The head and torso overlap at the collar. Use the same rest-space
 // displacement on both meshes and blend out before the clavicles.
 
+// Front-view width of the lower face, set against the jaw edge of the sheet portrait and video frame 0
+// (scoring/measure_lower_face.py); live via claudia.setLowerFaceParams(). The share of width taken off
+// at the chin, mid-jaw and lips. Heights stay as they are: raising the chin spoiled the side profile.
+export const LOWER_FACE_DEFAULTS = { chin: .06, jaw: .025, mouth: .035 };
+function shapeLowerFace(p, { chin, jaw, mouth }) {
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2], ax = Math.abs(x);
+    if (y < 1.525 || y > 1.625 || z < .045 || ax > .065) continue;
+    const narrow = curve(LOWER_Y, [0, jaw * .3, jaw, chin, chin], y) * smooth(.05, .085, z) * smooth(1.530, 1.548, y);
+    const lips = mouth * Math.exp(-(((y - 1.596) / .012) ** 4)) * smooth(.050, .026, ax) * smooth(.07, .10, z);
+    p[i] = x * (1 - narrow) * (1 - lips);
+  }
+}
+const LOWER_Y = [1.595, 1.581, 1.566, 1.555, 1.540];
+
 // Clavicle outline, shaped after fitNeck so the collar fit cannot flatten it.
 // Ridge, the hollow above it, the notch and the lower sternocleidomastoid, on the skin the tank leaves open.
 const CLAVICLE = { ridge: .0039, hollow: .0035, notch: .0024, below: .0011, scm: .0010, yc: 1.4805, slope: -.03, curve: .08, wr: .0065, hoff: .010, hw: .0075, on: 1 };
@@ -221,6 +236,7 @@ export class Claudia {
     this.eyeParams = { ...PHOTO_EYE_DEFAULTS };
     this.eyeUniforms = null;
     this.profileParams = structuredClone(PHOTO_PROFILE_DEFAULTS);
+    this.lowerFaceParams = { ...LOWER_FACE_DEFAULTS };
     this.hairParams = structuredClone(PHOTO_HAIR_DEFAULTS);
     this.lights = { dir: [0, 1, 2].map(() => new THREE.Vector3(0, 1, 0)), col: [0, 1, 2].map(() => new THREE.Vector3(1, 1, 1)) };
   }
@@ -564,7 +580,8 @@ export class Claudia {
       this.fitPhotoProfile(base);
       this.fitted = base.slice();
       this.fitSideOutline(base);
-    }
+    } else this.fitted = base.slice();
+    shapeLowerFace(base, this.lowerFaceParams);
     fitNeck(base, this.maps.face);
     this.base = base; this.cur = base.slice(); this.shapes = {};
     for (const [name, mx, len] of this.man.shapes) this.shapes[name] = { i: this.arr('x_' + name + '.i'), d: this.arr('x_' + name + '.d'), k: mx / 32767, len };
@@ -664,8 +681,18 @@ export class Claudia {
     if (!this.maps?.face) return;
     Object.assign(this.profileParams, structuredClone(patch));
     this.skinBump.value = this.profileParams.skinBump / 1000;
+    this.reshape();
+  }
+
+  setLowerFaceParams(patch = {}) {
+    Object.assign(this.lowerFaceParams, patch);
+    this.reshape();
+  }
+
+  reshape() {
     const base = this.fitted.slice();
-    this.fitSideOutline(base); fitNeck(base, true);
+    if (this.maps.face) this.fitSideOutline(base);
+    shapeLowerFace(base, this.lowerFaceParams); fitNeck(base, this.maps.face);
     this.base = base; this.applied = null; this.face(0);
     if (this.hairBuffer) {
       this.hairBuffer.array.set(this.hairRest()); this.hairBuffer.needsUpdate = true;
