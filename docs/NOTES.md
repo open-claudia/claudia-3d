@@ -77,7 +77,3 @@ All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-cl
 - Profile outline error 0.25 to 0.26 px. SFace, mean of 7 small shifts: 0.739 to 0.726 with `?photoFace`, 0.370 to 0.343 without.
 - Not fixed: the bottom of the chin sits about 2 mm low and keeps a slight knob. Raising it fixed the front but moved the under-chin profile by up to 2 px.
 - MediaPipe's irises wander by a pixel or two between renders, so absolute chin gaps are only good to about 4%. Changes are steadier, because before and after share one alignment.
-
-## Relaxed hands (PR #33 review)
-Fingers bent towards the nails in Stand: the curl axes in `motion.json` turn away from the palm, and `curlSign = 1` kept them that way. The pose code in `app/claudia.js` now negates the angle, with a much smaller relaxed bend and its own thumb angles. `curlSign` is gone.
-`progress/14-relaxed-hands.jpg`: top two rows before, bottom two after (left hand, right hand), each Stand, Wave, returning, Stand.
