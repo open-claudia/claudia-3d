@@ -6,7 +6,7 @@ const both = (k, v) => ({ [k + '_L']: v, [k + '_R']: v });
 
 const MOVES = { idle: 'Stand', walk: 'Walk', dance: 'Dance', charleston: 'Charleston', talk: 'Chat', wave: 'Wave', bow: 'Bow' };
 const MOODS = {
-  Calm: {},
+  Calm: { ...both('mouthSmile', .36), ...both('cheekSquint', .22), ...both('mouthDimple', .12), ...both('eyeSquint', .06), ...both('browInnerUp', .14), ...both('eyeWide', .1) },
   Warm: { ...both('mouthSmile', .5), ...both('cheekSquint', .35), ...both('eyeSquint', .22) },
   Amused: { mouthSmile_L: .62, mouthSmile_R: .2, ...both('eyeSquint', .3), browOuterUp_L: .35, mouthDimple_L: .4 },
   Laughing: { ...both('mouthSmile', .7), jawOpen: .34, ...both('cheekSquint', .7), ...both('eyeSquint', .6), ...both('mouthUpperUp', .28) },
@@ -45,7 +45,7 @@ function mood(n) {
   for (const [k, shapes] of Object.entries(MUSCLES)) { const v = C.mood[shapes[0]] ?? C.mood[shapes[0] + '_L'] ?? 0; amount[k].value = v * 100; }
 }
 function muscle(k) {
-  leaveSheet(); const v = amount[k].value / 100; press($('moods'), '');
+  const set = amount[k].value; leaveSheet(); amount[k].value = set; const v = set / 100; press($('moods'), '');
   for (const s of MUSCLES[k]) for (const n of [s, s + '_L', s + '_R']) if (C.shapes[n]) C.mood[n] = v;
 }
 
@@ -89,6 +89,7 @@ function sheet(on) {
   compare(on); $('compare').setAttribute('aria-pressed', on); $('compare').textContent = on ? 'Back to the studio' : 'Compare with her sheet'; $('coatOn').disabled = on; document.body.classList.toggle('comparing', on);
   if (on) { litBy = lit; light('flash'); for (const n of Object.keys(SHOTS)) $('shot-' + n).setAttribute('aria-pressed', false); } else light(litBy);
   if (on) { press($('moves'), 'move-idle'); home = 'idle'; press($('moods'), 'mood-calm'); for (const i of Object.values(amount)) i.value = 0; }
+  else mood('Calm');   // the sheet is compared with a neutral face; the studio's own is softer
 }
 const leaveSheet = () => sheet(false);
 
@@ -140,7 +141,7 @@ function light(n) { lit = n; setLight(n); document.body.classList.toggle('night'
 
 // ---- the loop, which eases the resolution down if the machine is struggling
 export function start(loop = true) {
-  build(); light('flash'); press($('moves'), 'move-idle'); press($('moods'), 'mood-calm'); press($('view'), 'shot-face');
+  build(); light('flash'); press($('moves'), 'move-idle'); mood('Calm'); press($('view'), 'shot-face');
   shot('bust'); glide.t = 1;
   $('counts').textContent = `${C.strands.toLocaleString('en')} hair strands and ${Math.round(C.triangles / 1000).toLocaleString('en')} thousand triangles.`;
   new ResizeObserver(() => size()).observe($('stage'));
