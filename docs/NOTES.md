@@ -57,3 +57,11 @@ Her outer eye sockets, temples and upper cheeks sat too far forward, which left 
 - 60 frames a second in Chrome (WebGPU, 2224 px wide canvas), standing and dancing, with outside requests blocked.
 - `setup-pipeline.sh` has been run with Python 3.12. A full rebuild takes about a minute and draws an identical picture, though some asset files differ in their last digits from the cloud build.
 - The page opens on the Bust view. The lower coat button is partly buried in the skirt.
+
+## Bangs, streak and star clip (issue #23)
+All in `app/claudia.js`; no asset changed. Compare: `progress/13-bangs-streak-clip.jpg` (photo, before, after).
+- Fringe: smaller tufts, each guide's end trimmed by a different amount (`bangFeather`), and tips that thin out.
+- Streak: darker and lighter locks and a soft white highlight, so it shades like the black around it.
+- Star clip: moved to where the photo has it, bedded in the hair, which the hair shader presses down under it (no strands across its face) and shades beneath it.
+- Front SFace of the photoFace sheet view 0.73 to 0.75 (software WebGPU on Linux, not checked on a real GPU).
+- Still five arms, as in the photo. `reference/canon.txt` says eight.
