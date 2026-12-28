@@ -278,19 +278,24 @@ CV,CT,CW=biggest(*clip(V0,T0,W0,f))
 yy=CV[:,1];aw=CW[:,[ix[a+s] for a in('arm','fore','twist','hand') for s in'LR']].sum(1)
 fx=None
 CV=lap(CV,CT,34,.5);fr_=sm(.0,.06,CV[:,2])*sm(1.42,1.34,yy)*(1-aw);gap=.0075+.003*aw+.009*sm(1.12,1.04,yy)+.007*fr_;CV=push(CV,gap);CV=lap(CV,CT,26,.5);CV=push(CV,gap*.7);CV=lap(CV,CT,3,.4)
+# tailored sleeves: round about the arm's bones, not an offset of its muscles; wider than the arm, narrowing to the cuff
+for s_ in 'LR':
+    P_=[J('arm'+s_),J('fore'+s_),J('hand'+s_)];sd=np.where(CV[:,0]*J('arm'+s_)[0]>0)[0];best=np.full(len(sd),9.);ax_=np.zeros((len(sd),3));t_=np.zeros(len(sd));l0=0
+    for a_,b_ in zip(P_[:-1],P_[1:]):
+        d_=b_-a_;L=np.linalg.norm(d_);k=np.clip((CV[sd]-a_)@d_/L**2,0,1);q=a_+d_*k[:,None];dist=np.linalg.norm(CV[sd]-q,axis=1);m_=dist<best
+        best[m_]=dist[m_];ax_[m_]=q[m_];t_[m_]=l0+k[m_]*L;l0+=L
+    u=t_/l0;R_=np.interp(u,[0,.18,.45,.52,.75,1],[.060,.055,.047,.047,.043,.037])
+    k=sm(.04,.22,u)*sm(.25,.75,aw[sd]);v=CV[sd]-ax_;CV[sd]=ax_+v*(1+k*(R_/np.maximum(best,1e-4)-1))[:,None]
+CV=push(CV,.006+.003*aw);CV=lap(CV,CT,8,.5);CV=push(CV,.006);CV=even(CV,CT,24)
 cn_=normals(CV,CT)
 # sleeve creases gather at the elbow
 el=np.minimum(np.linalg.norm(CV-J('foreL'),axis=1),np.linalg.norm(CV-J('foreR'),axis=1));dirn=(J('handL')-J('armL'))/np.linalg.norm(J('handL')-J('armL'))
 s_=np.where(CV[:,0]>0,CV@dirn,(CV*[-1,1,1])@dirn)
-# folds are sharp on top and slack between: ridges, not waves
-rdg=lambda v:1-2*np.abs(v-np.floor(v)-.5)*2
-fold=.0042*rdg(s_*15+.9*nz3(CV,11)+.35*np.arctan2(CV[:,2]-.02,CV[:,1]))*np.exp(-(el/.075)**2)+.0012*rdg(s_*6+2.6*nz3(CV,9,1)+.4*np.arctan2(CV[:,2]-.02,CV[:,1]))*sm(.2,.9,aw)
-arm_=np.minimum(np.linalg.norm(CV-J('armL')*[1.05,.97,1],axis=1),np.linalg.norm(CV-J('armR')*[1.05,.97,1],axis=1))
-fold+=.0030*rdg(CV[:,0]*16*np.sign(CV[:,0])+CV[:,1]*11+.6*nz3(CV,10,2))*np.exp(-(arm_/.07)**2)*(1-.6*aw)
-fold+=.0030*rdg(yy*17+CV[:,0]*np.sign(CV[:,0])*9+1.0*nz3(CV,8,3))*np.exp(-((yy-1.10)/.055)**2)*(1-aw)*sm(.05,.11,np.abs(CV[:,0]))
-dl=np.minimum(np.linalg.norm(CV-J('armL')*[1.22,.985,1],axis=1),np.linalg.norm(CV-J('armR')*[1.22,.985,1],axis=1))
-fold=fold*1.4-.013*np.exp(-(dl/.066)**2)   # a set-in sleeve sits flat on the shoulder
-CV+=cn_*(fold+.0010*nz3(CV,14,2))[:,None];CV=lap(CV,CT,1,.4)
+soft=lambda v:np.sin(v*2*np.pi)
+# a few shallow, rounded breaks: inside the elbow and at the waist
+fold=.0022*soft(s_*13+.5*nz3(CV,9)+.3*np.arctan2(CV[:,2]-.02,CV[:,1]))*np.exp(-(el/.055)**2)*sm(.2,.9,aw)
+fold+=.0016*soft(yy*11+CV[:,0]*np.sign(CV[:,0])*6+.6*nz3(CV,7,3))*np.exp(-((yy-1.10)/.05)**2)*(1-aw)*sm(.05,.11,np.abs(CV[:,0]))
+CV+=cn_*fold[:,None];CV=lap(CV,CT,2,.4)
 # round the waist the coat lies over her shorts: keep the folds outside them, and bend it with the same bones
 k_=(sm(1.20,1.14,CV[:,1])*(1-aw))[:,None];ii,w=nearest(CV);CV=CV+(push(CV,.0065)-CV)*k_;CW=CW*(1-k_)+(W0[ii]*w[...,None]).sum(1)*k_
 # that push goes by an averaged surface: below 1.14 hold 6.5 mm to the body's real one
@@ -319,10 +324,12 @@ def resamp(P,n):
 VV=[CV];TTs=[CT];WWs=[CW];bd=[np.zeros(len(CV))];o=len(CV)
 # collar
 X=resamp(np.c_[CV[nr_],CW[nr_]],72);p=X[:,:3];w_=X[:,3:]
+from scipy.ndimage import gaussian_filter1d
+q_=gaussian_filter1d(p,3.5,axis=0,mode='nearest');q_[[0,-1]]=p[[0,-1]];p=q_;w_=gaussian_filter1d(w_,3.5,axis=0,mode='nearest')
 ctr=np.array([0,0,.012]);rad=p-ctr;rad[:,1]=0;rad/=np.linalg.norm(rad,axis=1,keepdims=True)
-tt=np.linspace(-1,1,72);H_=.036*(1-.30*np.abs(tt)**5)
+tt=np.linspace(-1,1,72);H_=.040*(1-.45*tt**4)
 shut_=(1-.9*np.abs(tt)**14)[:,None]   # the two ends are sewn closed
-rows=[p+rad*g*shut_+np.array([0,1,0])*H_[:,None]*(h*shut_+.1*(1-shut_)) for g,h in((-.001,-.25),(-.002,.0),(-.001,.5),(.001,.85),(.005,1.02),(.010,.98),(.015,.72),(.019,.36),(.0215,-.05),(.0185,-.42),(.0150,-.44))]
+rows=[p+rad*g*shut_+np.array([0,1,0])*H_[:,None]*(h*shut_+.1*(1-shut_)) for g,h in((-.001,-.20),(-.001,.15),(.000,.50),(.003,.80),(.007,.98),(.010,1.0),(.0115,.90),(.0115,.62),(.0105,.30),(.0095,.0),(.0080,-.30))]
 q=np.concatenate(rows);m=72;i,j=np.meshgrid(np.arange(m-1),np.arange(len(rows)-1),indexing='ij');t_=tris(np.stack([j*m+i,j*m+i+1,(j+1)*m+i+1,(j+1)*m+i],-1).reshape(-1,4))
 if (normals(q,t_)[6*m:9*m]*np.tile(rad,(3,1))).sum()<0:t_=t_[:,::-1]
 VV.append(q);TTs.append(t_+o);WWs.append(np.tile(w_,(len(rows),1)));bd.append(np.ones(len(q)));o+=len(q)
@@ -336,7 +343,7 @@ def lay(x_,y_,k=6):
 ed=np.array([main[i] for i in range(len(main)) if 1.03<mp_[i,1]<1.44 and mp_[i,2]>.02]);nr2=48;nc2=12;LAPEL=[]
 for sd_ in(1,-1):
     e_=ed[CV[ed,0]*sd_>0];e_=e_[np.argsort(CV[e_,1])];Yv=np.linspace(1.125,1.418,nr2);Xe=np.interp(Yv,CV[e_,1],CV[e_,0]*sd_)
-    wd=np.interp(Yv,[1.125,1.16,1.22,1.30,1.350,1.3535,1.362,1.3655,1.418],[.002,.014,.036,.060,.071,.052,.049,.060,.047])
+    wd=np.interp(Yv,[1.125,1.16,1.22,1.30,1.350,1.3535,1.362,1.3655,1.418],[.002,.014,.036,.058,.065,.056,.054,.058,.047])
     U_=np.linspace(0,1,nc2);XX=Xe[:,None]+wd[:,None]*U_[None]-.0015;YY=np.broadcast_to(Yv[:,None]+(U_*wd[:,None])*.10,XX.shape)
     zz_,n_,w_=lay((XX*sd_).ravel(),YY.ravel());off_=(.0055*(1-U_)**.5*1.0+.0040+.0012*np.sin(U_*np.pi))[None].repeat(nr2,0);off_[:,-1]=.0012;off_[:,0]=-.002
     q=np.c_[(XX*sd_).ravel(),YY.ravel(),zz_]+n_*off_.reshape(-1,1)
