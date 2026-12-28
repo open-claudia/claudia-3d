@@ -47,6 +47,9 @@ Her outer eye sockets, temples and upper cheeks sat too far forward, which left 
 - Score the finished page, not the tuner's own pose: the two disagreed by about 0.01 to 0.02.
 - `tests/render.mjs` without `--photo-face` now asks for `photoFace=0`. The page turns photoFace on by default, so a "fresh baseline" already had the photo on it and a rebuilt overlay scored 0.52.
 
+## Navel (issue #26)
+The body mesh has points about 1 cm apart there, too coarse for a navel, so `app/claudia.js` draws it in the skin material: a shaded hollow about 10 by 16 mm with a soft fold above, at `NAVEL_Y` = 1.112 m, just above the shorts as on the sheet. No asset rebuild. It changes the lighting and shade only, not the outline, and the clay layer view doesn't show it.
+
 ## Known gaps
 - The strip beside the far eye and the side-view lid and brow angles are closer but not at the photo yet.
 - Mouth shape is slightly worse than in the first version. Eyelids and face depth need work; the sheet's angled photos (`crop_q1` to `crop_q3`) can guide depth.
@@ -64,3 +67,12 @@ Black shorts showed through the grey coat at the front of the skirt, the inner t
 - Below the waistline the coat shell now stays at least 6.5 mm off the body and uses the body's bone weights, so folds don't dip into the shorts and both bend alike (`pipeline/clothes.py`).
 - The hidden back of the shorts now starts at z -.005 m, not -.02.
 - Still open: sub-pixel specks can show where the coat meets the skirt. Bow looked clean from the angles checked, but it folds too far for a vertex count to confirm it.
+
+## Lower face width (issue #2)
+`shapeLowerFace` in `app/claudia.js` narrows the chin (6%), mid-jaw (2.5%) and lips (3.5%), at runtime, in both modes. No asset rebuild.
+- Check with `.venv/bin/python scoring/measure_lower_face.py renders/lower-face.jpg`. It compares against hand-traced jaw edges (`scoring/lower_face_trace.json`) of the sheet portrait and video frame 0.
+- Against the sheet, after the midface wrap (#10): chin tip +12.0% to +5.1%, chin +2.7% to -3.0%, lower jaw +1.1% to -2.4%, mouth +5.8% to +3.0%.
+- Frame 0's lower face is about 8% narrower than the sheet's, so she is still wider than frame 0 (chin tip +22%).
+- Profile outline error 0.25 to 0.26 px. SFace, mean of 7 small shifts: 0.739 to 0.726 with `?photoFace`, 0.370 to 0.343 without.
+- Not fixed: the bottom of the chin sits about 2 mm low and keeps a slight knob. Raising it fixed the front but moved the under-chin profile by up to 2 px.
+- MediaPipe's irises wander by a pixel or two between renders, so absolute chin gaps are only good to about 4%. Changes are steadier, because before and after share one alignment.
