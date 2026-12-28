@@ -1190,7 +1190,8 @@ export class Claudia {
       this.bone[n].quaternion.setFromAxisAngle(T.v.fromArray(this.mot.curl[n]), -a);
       if (k === 1) this.bone[n].quaternion.premultiply(this.gather(f, s, open, rest));
     }
-    if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); this.bone.hips.position.y -= drop; }
+    // frozen: the legs go back to rest with the hips, or their mocap bend leaves her leaning with her feet off the floor
+    if (this.frozen) { for (const n of ['hips', 'spine', 'spine1', 'chest', 'neck', 'head', 'clavL', 'clavR', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR']) this.bone[n].quaternion.identity(); this.bone.hips.position.copy(this.hipRest); this.bone.hips.position.y -= drop; }
   }
 
   // The mocap rolls the neck while the head is held level, so the neck cylinder
