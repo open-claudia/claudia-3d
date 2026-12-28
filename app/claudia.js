@@ -40,7 +40,7 @@ const bump = Fn(([h, k]) => {
 // height of her navel in metres, just above the waist of the shorts, as on the sheet
 const NAVEL_Y = 1.112;
 // her head against her shoulders, measured from the photo
-export const HEAD = .93;
+export const HEAD = .87;
 const SOLE = .036;   // the lift of her sneakers, LIFT in pipeline/assets.py
 
 // Tunable eye appearance, gaze, lash and lid-shape weights for photoFace mode.

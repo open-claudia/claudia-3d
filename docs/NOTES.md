@@ -11,7 +11,7 @@
 - `assets.py`: head shape corrections, body, then `clothes.py`, `hair.py` and `ao.py` (contact shadows).
 - `bake.py` and `photo.py`: skin, with colour and freckles projected from the reference photo. `tone.json` sets the skin tone. The body colour in `app/claudia.js` (0xbd8a77) must be kept matching it.
 - `clips.py`: CMU motion capture to `motion.bin`. `pack.py`: wraps the binaries as base64 JSON, which the page reads.
-- `app/claudia.js`: `HEAD = .93` scales the head against the shoulders. About 96,000 hair strands from 16,000 simulated guides.
+- `app/claudia.js`: `HEAD = .87` scales the head against the shoulders. About 96,000 hair strands from 16,000 simulated guides.
 - The raw ICT-FaceKit shape files (387 MB) are left out because `ict.npz` holds all their data. To rerun `build1.py`, copy `FaceXModel` from https://github.com/ICT-VGL/ICT-FaceKit into `pipeline/fk/`.
 
 ## Face score
@@ -112,7 +112,8 @@ The frozen pose (Compare with her sheet, and `tests/body.mjs`) reset the hips an
 
 ## Proportions below the neck (issue #42)
 `pipeline/shape.py` reshapes the finished rest-pose body, garments, skirt anchors and arm joints in one pass, so layers keep their spacing. Compare: `progress/16-proportions-*.jpg`.
-- Shoulders and arms move out 16 mm a side, the trapezius rises up to 9 mm, the waist is up to 7.5% wider and 3.5% deeper, the hips 3% wider, and the thighs, calves and arms have some taper. Leg lengths and joint heights are unchanged.
-- The head, hair, neck join and camera are unchanged. The neck's width and length stay with issue #27.
+- Arsen chose a smaller head over wider shoulders: `HEAD` went from .93 to .87 and the shoulder width is unchanged.
+- The trapezius rises up to 9 mm, the waist is up to 7.5% wider and 3.5% deeper, the hips 3% wider, and the thighs, calves and arms have some taper. Leg lengths and joints are unchanged.
+- The head's shape, hair, neck join and camera are unchanged. The neck's width and length stay with issue #27.
 - The page reshapes the collar skin at runtime (`fitNeck`) but not the tank, so the tank follows the skin as drawn (`follow_collar`). Moving it like the other garments let skin poke through the right strap.
 - Reproduce on main and on this change: `node tests/body.mjs out.jpg` with `--wear=coat`, `--hide=top,pants,socks,shoes`, or `--clip=walk|wave --at=1.4`; `node tests/render.mjs out.jpg --photo-face` for the split view.

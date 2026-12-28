@@ -150,7 +150,7 @@ import subprocess,sys;subprocess.run([sys.executable,'hair.py'],check=True)
 hz=np.load('hair.npz');Y=hz['Y']+[0,NECK,0];lo,hi=Y.min((0,1)),Y.max((0,1));put('hair.p',np.round((Y-lo)/(hi-lo)*65535),'uint16');put('hair.a',np.stack([hz['layer']*255,hz['streak']*255,np.random.default_rng(1).random(len(Y))*255,hz['bang']*255],1),'uint8')
 man['hair']={'n':len(Y),'k':Y.shape[1],'lo':lo.tolist(),'hi':hi.tolist(),'clip':(hz['clip']+[0,NECK,0]).tolist(),'clipn':hz['clipn'].tolist()}
 exec(open('ao.py').read())
-rest=shape_joints(rest);rest[ix['head'],1]+=NECK
+rest=rest.copy();rest[ix['head'],1]+=NECK
 man['cam']={'pos':eye.tolist(),'up':Rm.inv().apply([0,1,0]).tolist(),'fwd':Rm.inv().apply([0,0,-1]).tolist(),'focal':float(np.exp(c2[3])*D_),'cx':float(c2[4]*100),'cy':float(-c2[5]*100),'w':899,'h':1123}
 man['bones']=[[n,int(p),np.round(r,5).tolist()] for n,p,r in zip(names,b['par'],rest)]
 open('../app/assets/claudia.bin','wb').write(blob);json.dump(man,open('../app/assets/claudia.json','w'),separators=(',',':'));print('bin MB',len(blob)/1e6)

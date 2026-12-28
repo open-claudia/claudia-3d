@@ -1,8 +1,7 @@
 # Her proportions below the neck (issue #42): one smooth reshape of the finished rest-pose body, every garment and the
-# joints, so layers keep their spacing. The head, neck join and hair are not touched, and no height changes but the
+# skirt anchors, so layers keep their spacing. The head, neck join and hair are not touched here (her head size is HEAD in app/claudia.js), and no height changes but the
 # trapezius. Run by assets.py, which provides np, names, rest and sm. Sizes in metres.
 from scipy.interpolate import PchipInterpolator as _curve
-SHOULDER=.016     # each shoulder, and the whole arm with it, moves out this far
 TRAP=.009         # fills the slope from the side of the neck to the shoulder
 # share added to thickness, by height on the legs (hip 0.96, knee 0.55, ankle 0.11) ...
 _leg=_curve([.27,.35,.44,.52,.56,.62,.70,.79,.86,.93],[0,.04,.085,.01,-.015,-.035,.035,.075,.03,0])
@@ -30,15 +29,9 @@ def shape(V,W):
     wide=.075*np.exp(-((y-1.165)/.095)**2)+.028*np.exp(-((y-.90)/.055)**2)
     deep=.035*np.exp(-((y-1.17)/.09)**2)
     out[:,0]+=x*wide*torso;out[:,2]+=(z-.035)*deep*torso
-    out[:,0]+=np.sign(x)*SHOULDER*(aw+torso*sm(.05,.165,ax)*sm(1.24,1.38,y))
     out[:,1]+=TRAP*torso*np.exp(-((ax-.105)/.038)**2)*sm(.058,.092,ax)*sm(1.42,1.455,y)*(1-sm(1.50,1.52,y))
     return out
 def follow_collar(V,photo_):
     """the tank moves as the skin under it does once the page has reshaped the collar (fit_neck, clothes.py)"""
     was=fit_neck(V0,photo_);move=fit_neck(shape(V0,W0),photo_)-was;d,i=cKDTree(was).query(V,k=8);w=1/(d+1e-3)**2
     return V+(move[i]*w[...,None]).sum(1)/w.sum(1,keepdims=True)
-def shape_joints(P):
-    P=np.array(P,float)
-    for n,i in ix.items():
-        if n.startswith(('arm','fore','twist','hand')) or (n[0]=='f' and n[1].isdigit()):P[i,0]+=np.sign(P[i,0])*SHOULDER
-    return P
