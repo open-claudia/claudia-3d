@@ -20,10 +20,21 @@ const COLOURS = {
   Coat: ['coat', { 'Slate grey': 0x59636b, Black: 0x1d1e21, Oat: 0xb9ab93, 'Deep green': 0x3c5148 }],
   Top: ['top', { White: 0xe2eaf5, Black: 0x1b1c1f, 'Pale blue': 0x9fb6c4 }],
   Shorts: ['pants', { Black: 0x232323, Stone: 0x8f897c, Denim: 0x33465c }],
+  Jacket: ['jacket', { Denim: 0x33465c, Black: 0x1d1e21, Olive: 0x4a4d38 }],
+  Trousers: ['trousers', { Stone: 0x8f897c, Black: 0x232323, Denim: 0x33465c }],
+  'Bra and briefs': ['base', { Grey: 0x8b8d93, White: 0xd9dbe0, Black: 0x26272b }],
+};
+// one choice per slot, inner to outer
+const SLOTS = {
+  Top: ['top', { None: false, Tank: true }],
+  Bottom: ['bottom', { None: null, Shorts: 'shorts', Trousers: 'trousers' }],
+  Socks: ['socks', { None: false, Socks: true }],
+  Shoes: ['shoes', { None: false, Sneakers: true }],
+  Outer: ['outer', { None: null, Coat: 'coat', Jacket: 'jacket' }],
 };
 const LAYERS = {
   Hair: ['hair', 'clip'], Face: ['h_skin', 'h_mouth', 'h_sock', 'h_gums', 'h_teeth', 'h_tear', 'h_lash', 'eyeL', 'eyeR'],
-  Body: ['body'], Top: ['top'], Shorts: ['pants'], 'Shoes and socks': ['shoes'],
+  Body: ['body'],
 };
 
 const button = (id, text, onClick) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = text; b.onclick = onClick; return b; };
@@ -32,6 +43,12 @@ const slug = s => s.toLowerCase().replace(/\W+/g, '-');
 function toggle(id, text, on, change) {
   const l = document.createElement('label'); l.className = 'row'; l.htmlFor = id; l.append(text);
   const i = Object.assign(document.createElement('input'), { type: 'checkbox', className: 'switch', id, checked: on }); i.onchange = () => change(i.checked); l.append(i); return l;
+}
+
+// ---- wardrobe
+function showOutfit() {
+  const now = C.outfit;
+  for (const [key, set] of Object.values(SLOTS)) for (const [n, v] of Object.entries(set)) $(`wear-${key}-${slug(n)}`).setAttribute('aria-pressed', now[key] === v);
 }
 
 // ---- motion
@@ -85,8 +102,8 @@ export function travel(dt) {
   camera.position.lerpVectors(glide.p0, glide.p1, e).add(trail); controls.target.lerpVectors(glide.t0, glide.t1, e).add(trail); if (glide.t === 1) glide = null;
 }
 function sheet(on) {
-  if (on === comparing) return; if (on) { hush(); C.play('idle', .01); glide = null; for (const k of Object.keys(LAYERS)) { const i = $('layer-' + slug(k)); if (!i.checked) i.click(); } if ($('layer-mesh').checked) $('layer-mesh').click(); if ($('layer-bones').checked) $('layer-bones').click(); }
-  compare(on); $('compare').setAttribute('aria-pressed', on); $('compare').textContent = on ? 'Back to the studio' : 'Compare with her sheet'; $('coatOn').disabled = on; document.body.classList.toggle('comparing', on);
+  if (on === comparing) return; if (on) { hush(); C.play('idle', .01); glide = null; C.dress({ top: true, bottom: 'shorts', socks: true, shoes: true }); for (const k of Object.keys(LAYERS)) { const i = $('layer-' + slug(k)); if (!i.checked) i.click(); } if ($('layer-mesh').checked) $('layer-mesh').click(); if ($('layer-bones').checked) $('layer-bones').click(); }
+  compare(on); $('compare').setAttribute('aria-pressed', on); $('compare').textContent = on ? 'Back to the studio' : 'Compare with her sheet'; for (const b of $('slots').querySelectorAll('[id^=wear-outer]')) b.disabled = on; showOutfit(); document.body.classList.toggle('comparing', on);
   if (on) { litBy = lit; light('flash'); for (const n of Object.keys(SHOTS)) $('shot-' + n).setAttribute('aria-pressed', false); } else light(litBy);
   if (on) { press($('moves'), 'move-idle'); home = 'idle'; press($('moods'), 'mood-calm'); for (const i of Object.values(amount)) i.value = 0; }
   else mood('Calm');   // the sheet is compared with a neutral face; the studio's own is softer
@@ -109,6 +126,12 @@ function build() {
     l.className = 'row'; l.htmlFor = i.id; l.append(k, i); i.oninput = () => muscle(k); amount[k] = i; $('muscles').append(l);
   }
   for (const [k, L] of Object.entries(LIGHTS)) $('lights').append(button('light-' + k, L.name, () => { leaveSheet(); light(k); }));
+  for (const [name, [key, set]] of Object.entries(SLOTS)) {
+    const row = document.createElement('div'), group = document.createElement('div'); row.className = 'line'; group.className = 'chips'; row.append(name, group); group.setAttribute('role', 'group'); group.setAttribute('aria-label', name);
+    for (const [n, v] of Object.entries(set)) group.append(button(`wear-${key}-${slug(n)}`, n, () => { if (key !== 'outer') leaveSheet(); C.dress({ [key]: v }); showOutfit(); }));
+    $('slots').append(row);
+  }
+  showOutfit();
   for (const [name, [part, set]] of Object.entries(COLOURS)) {
     const row = document.createElement('div'), group = document.createElement('div'); row.className = 'swatch'; row.append(name, group); group.setAttribute('role', 'group'); group.setAttribute('aria-label', name + ' colour');
     for (const [n, c] of Object.entries(set)) {
@@ -121,7 +144,6 @@ function build() {
     for (const p of parts) C.parts[p].visible = on; C.resetSim = true;
   }));
   $('layers').append(toggle('layer-bones', 'Skeleton', false, skeleton), toggle('layer-mesh', 'Wireframe', false, mesh));
-  $('coatOn').onchange = e => C.wear(e.target.checked);
   $('eyes').onchange = e => { C.lookAmount = e.target.checked ? 1 : 0; };
   $('wind').oninput = e => { const w = e.target.value / 100; C.uWind.value.set(-.0042 * w, .0003 * w, -.0016 * w); };
   $('talk').onsubmit = e => { e.preventDefault(); speak(); };
