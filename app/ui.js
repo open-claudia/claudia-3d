@@ -23,7 +23,7 @@ const COLOURS = {
 };
 const LAYERS = {
   Hair: ['hair', 'clip'], Face: ['h_skin', 'h_mouth', 'h_sock', 'h_gums', 'h_teeth', 'h_tear', 'h_lash', 'eyeL', 'eyeR'],
-  Clothes: ['body', 'top', 'pants', 'shoes', 'coat', 'skirt'],
+  Body: ['body'], Top: ['top'], Shorts: ['pants'], 'Shoes and socks': ['shoes'],
 };
 
 const button = (id, text, onClick) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = text; b.onclick = onClick; return b; };
@@ -119,7 +119,6 @@ function build() {
   }
   for (const [k, parts] of Object.entries(LAYERS)) $('layers').append(toggle('layer-' + slug(k), k, true, on => {
     for (const p of parts) C.parts[p].visible = on; C.resetSim = true;
-    if (k === 'Clothes') { C.wear(on && $('coatOn').checked); $('coatOn').disabled = !on; if ($('layer-bones').checked === on) $('layer-bones').click(); }   // with nothing on, show the rig instead
   }));
   $('layers').append(toggle('layer-bones', 'Skeleton', false, skeleton), toggle('layer-mesh', 'Wireframe', false, mesh));
   $('coatOn').onchange = e => C.wear(e.target.checked);
