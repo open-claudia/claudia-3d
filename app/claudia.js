@@ -1,7 +1,7 @@
 // Claudia: a rigged, simulated character for three.js WebGPU.
 // Face: USC ICT-FaceKit fitted to her reference sheet. Body: MakeHuman. Motion: CMU mocap.
 import * as THREE from 'three/webgpu';
-import { Fn, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceIndex, instancedArray, int, ivec2, Loop, max, mix, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionView, positionWorld, pow, select, sin, smoothstep, sqrt, textureLoad, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4, length, abs, cos, exp, faceDirection, If, normalWorld } from 'three/tsl';
+import { Fn, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceIndex, instancedArray, int, ivec2, Loop, max, mix, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionView, positionWorld, pow, select, sin, smoothstep, sqrt, step, textureLoad, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4, length, abs, cos, exp, faceDirection, If, normalWorld } from 'three/tsl';
 
 const TYPES = { float32: Float32Array, uint32: Uint32Array, uint16: Uint16Array, int16: Int16Array, uint8: Uint8Array };
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -119,8 +119,8 @@ export const PHOTO_PROFILE_DEFAULTS = {
 export const PHOTO_HAIR_DEFAULTS = {
   bob: [[-6.9, -7.7, -7.3, -4.2, 0.1, 14.6, -6.2], [-1.8, -8.6, -9.7, -7.4, -2.5, 3.8, 9.7], [-7.6, -2.8, 2.5, 7.6, 13, 18.5, 24.3], [-18.3, -10.9, -3.2, 4.4, 12, 19.5, 27]],
   crown: [-16, -14.6, 5.6], crownSide: 2.8, lock: [-13.1, -11.5, 15.1], hem: [16, 9.1, 19, 17.2], hemSoft: 6, hemClump: 0.35, fill: 0.6,
-  bangLeft: -1, bangRight: -4, bangOut: -3.6, bangSoft: 5, bangClump: 0.4, bangPoint: 5,
-  streakFrom: 0.3, streakTo: 6.6, streakLayer: 0.3, streakLong: 7, streakGather: 0.65, streakLift: 2.5, streakTurn: [-0.4, -11, -2.5], clip: [6.1, -6.4, -19.5], clipTurn: 12, clipSeat: 1,
+  bangLeft: -1, bangRight: -4, bangOut: -3.6, bangSoft: 5, bangClump: 0.15, bangPoint: 1.5, bangFeather: 8,
+  streakFrom: 0.3, streakTo: 6.6, streakLayer: 0.3, streakLong: 7, streakGather: 0.65, streakLift: 2.5, streakTurn: [-0.4, -11, -2.5], clip: [0.5, -9, -19.5], clipTurn: 12, clipSeat: 1,
   glint: 0.05, glintPower: 110, sheen: 0.27, sheenPower: 12, sparkle: 0.6, streaky: 0.55, soft: 0.22, warm: 0.4, body: 0.36, shade: 0.6, width: 0.145, streakTone: 0.4, streakRed: 0.55,
 };
 const HAIR_AZ = [62, 100, 140, 180], HAIR_Y = [1.820, 1.775, 1.730, 1.685, 1.640, 1.595, 1.550];
@@ -840,7 +840,7 @@ export class Claudia {
       let less, turn;
       if (bang) {
         const to = tuft(side, 6.5, 3) - side;
-        turn = to * f.bangClump; less = (side > 0 ? f.bangLeft : f.bangRight) + f.bangSoft * (long + hash(Math.round(side / 6.5), 5) - .5) + f.bangPoint * Math.min(1, Math.abs(to) / 4);
+        turn = to * f.bangClump; less = (side > 0 ? f.bangLeft : f.bangRight) + f.bangSoft * (long + hash(Math.round(side / 6.5), 5) - .5) + f.bangPoint * Math.min(1, Math.abs(to) / 4) + f.bangFeather * (hash(s, 12) ** 2 - .33);   // a few end early, so the edge is soft
       } else {
         const to = tuft(side, 4.5, 4) - side;
         turn = to * f.hemClump; less = across(f.hem, a) + f.hemSoft * (long + .5 * hash(Math.round(side / 4.5), 6) - .25) + f.hemSoft * .5 * Math.min(1, Math.abs(to) / 3);
@@ -949,20 +949,26 @@ export class Claudia {
     const wander = vec3(sin(t.mul(7).add(rnd(4).mul(6.3))), 0, sin(t.mul(6).add(rnd(5).mul(6.3)))).mul(.0007).mul(t);
     const stray = select(rnd(11).greaterThan(.975), rnd(12).mul(5).add(1), float(1)).mul(select(kid.equal(0), float(1), float(1)));   // a few hairs that never lie flat
     const lock = this.uHead.mul(vec4(spread.mul(mix(float(.0036), float(.0017), t)).mul(mix(float(1), stray, sin(t.mul(2.6)))).add(wander), 0)).xyz;
-    const cutAt = float(1).sub(rnd(6).mul(rnd(7)).mul(.10));           // no two ends are quite level
+    const fringe = step(.5, info1.w), cutAt = float(1).sub(rnd(6).mul(rnd(7)).mul(mix(float(.10), float(.16), fringe)));           // no two ends are quite level
     const along = t.mul(cutAt), slide = along.mul(K - 1), ka = int(floor(slide)).min(K - 2), kf = slide.sub(float(ka));
     const g0 = point(first.add(ka.sub(1).max(0))), g1 = point(first.add(ka)), g2 = point(first.add(ka.add(1))), g3 = point(first.add(ka.add(2).min(K - 1)));
     const f2 = kf.mul(kf), f3 = f2.mul(kf);   // Catmull-Rom, so the curve has no corners
     const onCurve = g1.mul(2).add(g2.sub(g0).mul(kf)).add(g0.mul(2).sub(g1.mul(5)).add(g2.mul(4)).sub(g3).mul(f2)).add(g1.mul(3).sub(g0).sub(g2.mul(3)).add(g3).mul(f3)).mul(.5);
-    const P = onCurve.add(lock), tan = normalize(mix(g2.sub(g0), g3.sub(g1), kf)), eye = normalize(cameraPosition.sub(P)), across = normalize(cross(tan, eye));
+    this.uClip = uniform(new THREE.Vector3(0, -9, 0)); this.uClipN = uniform(new THREE.Vector3(0, 0, 1));
+    const free = onCurve.add(lock), fromClip = free.sub(this.uClip), above = dot(fromClip, this.uClipN), press = smoothstep(.021, .012, length(fromClip.sub(this.uClipN.mul(above))));
+    const P = free.sub(this.uClipN.mul(max(above.add(.001), 0).mul(press).mul(smoothstep(.03, .02, above)))), tan = normalize(mix(g2.sub(g0), g3.sub(g1), kf)), eye = normalize(cameraPosition.sub(P)), across = normalize(cross(tan, eye));
     this.uWidth = uniform(look.width / 1000); this.uPixel = uniform(.0004);     // uPixel: size of a pixel one metre away
     const taper = float(1).sub(pow(t, 4).mul(.75)), px = length(cameraPosition.sub(P)).mul(this.uPixel);
-    mat.positionNode = P.add(across.mul(side).mul(max(this.uWidth.mul(taper), px.mul(.42))));
+    const wisp = float(1).sub(fringe.mul(smoothstep(.72, 1, t)).mul(.65));   // fringe ends thin away instead of stopping square
+    mat.positionNode = P.add(across.mul(side).mul(max(this.uWidth.mul(taper), px.mul(.42)).mul(wisp)));
     const vT = varying(tan, 'vHairT'), vM = varying(info1, 'vHairM'), vt = varying(t, 'vHairK'), vR = varying(vec3(rnd(8), rnd(9), rnd(10)), 'vHairR');
+    const vG = varying(fract(sin(float(guide).mul(91.3458)).mul(47453.5453)), 'vHairG');   // one value for a whole lock
     this.uSkull = uniform(new THREE.Vector3());
     mat.colorNode = Fn(() => {
       const T = normalize(vT), V = normalize(cameraPosition.sub(positionWorld)), out = positionWorld.sub(this.uSkull).mul(vec3(1, .75, 1));
-      const N = normalize(out.sub(T.mul(dot(out, T)))), dye = this.tint.streak.mul(mix(vec3(.62, .30, .14), vec3(1.05, .80, .52), mix(float(.5), vR.x, F.streaky))).mul(F.streakTone).mul(mix(vec3(1), vec3(1, .55, .42), F.streakRed));
+      const N = normalize(out.sub(T.mul(dot(out, T)))), dye = this.tint.streak.mul(mix(vec3(.62, .30, .14), vec3(1.05, .80, .52), mix(float(.5), vR.x, F.streaky))).mul(F.streakTone).mul(mix(vec3(1), vec3(1, .55, .42), F.streakRed))
+        // darker and lighter locks and strands, as in the black around it; one strand's difference alone averages out
+        .mul(select(vG.lessThan(.28), float(.42), vG.mul(.7).add(.72)).mul(vR.x.mul(.7).add(.65)));
       const base = mix(this.tint.hair.mul(mix(float(1), vR.x.mul(.9).add(.55), F.streaky)).mul(mix(vec3(1), vec3(1.25, 1, .80), F.warm)), dye, vM.y).toVar();
       // strands near the scalp sit in the shade of the ones above
       const deep = mix(F.shade, float(1), smoothstep(.10, .85, vM.x.add(vM.w.mul(.30)))).mul(mix(float(.55), float(1), smoothstep(0, .30, vt))).mul(mix(float(1), vR.y.mul(.6).add(.7), F.streaky));
@@ -973,9 +979,10 @@ export class Claudia {
         const lobe = (sh, p) => { const th = dot(normalize(T.add(N.mul(sh))), Hh); return pow(sqrt(max(float(1).sub(th.mul(th)), 0)), p); };
         const s1 = lobe(jit.add(.07), F.glintPower), s2 = lobe(jit.sub(.13), F.sheenPower);
         const rim = pow(float(1).sub(abs(dot(N, V))), 4).mul(clamp(dot(L, V).negate().mul(.6).add(.4), 0, 1)).mul(.5);
-        sum.addAssign(C.mul(base.mul(diff).mul(F.body).add(cool.mul(s1).mul(lit).mul(glint).mul(F.glint)).add(base.mul(2.2).add(.010).mul(s2).mul(lit).mul(glint).mul(F.sheen)).add(base.add(.03).mul(rim))));
+        sum.addAssign(C.mul(base.mul(diff).mul(F.body).add(cool.mul(s1).mul(lit).mul(glint).mul(F.glint)).add(base.mul(2.2).add(vM.y.mul(.045).add(.010)).mul(s2).mul(lit).mul(glint).mul(F.sheen)).add(base.add(.03).mul(rim))));
       });
-      return sum.mul(deep);
+      const clipShade = smoothstep(.007, .021, length(positionWorld.sub(this.uClip).add(vec3(0, .003, 0))));   // a little lower than the clip, away from the lights   // hair lies in the clip's shadow
+      return sum.mul(deep).mul(mix(float(.3), float(1), clipShade));
     })();
     mat.userData.streak = vM.y;   // lets scoring/hair_render_worker.mjs draw hair and streak as flat masks
     const m = new THREE.Mesh(g, mat); m.count = n * KIDS; m.frustumCulled = false; m.name = 'hair';
@@ -1012,7 +1019,7 @@ export class Claudia {
       const x = p[i] - c.x, y = p[i + 1] - c.y, z = p[i + 2] - c.z, deep = x * out.x + y * out.y + z * out.z;
       if (x * x + y * y + z * z - deep * deep < .012 ** 2 && Math.abs(deep) < .04) near.push(deep);
     }
-    near.sort((a, b) => a - b); if (near.length) c.addScaledVector(out, near[Math.floor(near.length * .985)] + .0015);
+    near.sort((a, b) => a - b); if (near.length) c.addScaledVector(out, near[Math.floor(near.length * .93)] + .001);   // bedded in the hair, which the shader presses down under it
   }
 
   // ------------------------------------------------------------------ coat skirt: a coarse cloth drives the one you see
@@ -1298,6 +1305,7 @@ export class Claudia {
       if (this.parts.skirt.visible) this.stepSkirt(step, reset && i === 1);
     }
     U.copy(now); if (steps) last.copy(now);
+    this.uClip.value.copy(this.parts.clip.position).applyMatrix4(U); this.uClipN.value.set(0, 0, 1).applyQuaternion(this.parts.clip.quaternion).transformDirection(U);
     if (!this.gpu) { const s = this._lag ??= { p: b.clone(), v: new THREE.Vector3() }; s.p.lerp(b, 1 - Math.exp(-9 * dt)); this.uLag.value.copy(s.p).sub(b).clampLength(0, .03); }
     this.uSkull.value.copy(at('head', 0, 1.675+.02 - h.y, .02 - h.z));
     if (this.parts.skirt.visible && steps) { this.sk.p.set(this.sk.top, 0); const g = this.parts.skirt.geometry; this.refine(this.sk.p, g.attributes.position.array); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }
