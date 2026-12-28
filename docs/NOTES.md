@@ -67,6 +67,16 @@ The body mesh has points about 1 cm apart there, too coarse for a navel, so `app
 - `setup-pipeline.sh` has been run with Python 3.12. A full rebuild takes about a minute and draws an identical picture, though some asset files differ in their last digits from the cloud build.
 - The page opens on the Bust view. The lower coat button is partly buried in the skirt.
 
+## Coat clipping her shorts (issue #21)
+Black shorts showed through the grey coat at the front of the skirt, the inner thigh and the back waist. Before and after: `progress/issue-21-r2-*.jpg`.
+- The skirt's thigh colliders were thinner than the shorts: radius at the hip .112 to .125 m (`legs()` in `app/claudia.js`).
+- A raised thigh still hit what never collides: the skirt's pinned row and the bottom of the coat shell. Both are now moved sideways out of the thighs (`clearThighs`, `clearCoat`), about 0.7 ms a frame.
+- Do the coat's push on the CPU. A `positionNode` version drew the hem somewhere else than the same maths on the CPU and opened the seam with the skirt; the cause wasn't found.
+- Below 1.14 m the coat shell is at least 6.5 mm from the body's triangles at rest and uses the body's bone weights (`pipeline/clothes.py`).
+- The sleeve mask on her skin now stops below y 1.09. It had cut a wedge out of each thigh.
+- Looks different: the coat is 23 to 29 mm wider across the hips when standing.
+- Still open: in Bow up to 56 shorts edges still cross the coat at the front waist, inside the fold. Sub-pixel specks can show at the coat/skirt seam.
+
 ## Body under the clothes (issue #28)
 Before, the skin under the tank, shorts, socks and shoes was cut away, so taking them off showed holes.
 - `body` is now the whole body. It carries how far each point lies inside each garment (`body.under`, `body.base`); `app/claudia.js` hides it only while that garment is worn.
@@ -110,10 +120,11 @@ The frozen pose (Compare with her sheet, and `tests/body.mjs`) reset the hips an
 - Reproduce: `node tests/body.mjs out.jpg --y=.8 --dist=5.8` (add `--hide=shoes` for barefoot, `--clip=idle --at=.6` for live Stand). It prints `clearanceMm`.
 - The Compare view's picture is unchanged, pixel for pixel: the legs are out of frame.
 
-## Proportions below the neck (issue #42)
-`pipeline/shape.py` reshapes the finished rest-pose body, garments, skirt anchors and arm joints in one pass, so layers keep their spacing. Compare: `progress/16-proportions-*.jpg`.
-- Arsen chose a smaller head over wider shoulders: `HEAD` went from .93 to .87 and the shoulder width is unchanged.
-- The trapezius rises up to 9 mm, the waist is up to 7.5% wider and 3.5% deeper, the hips 3% wider, and the thighs, calves and arms have some taper. Leg lengths and joints are unchanged.
-- The head's shape, hair, neck join and camera are unchanged. The neck's width and length stay with issue #27.
+## Proportions (issue #42)
+`pipeline/shape.py` reshapes the finished rest-pose body, garments and skirt anchors in one pass, so layers keep their spacing. No joint moves. Compare: `progress/16-proportions-*.jpg`.
+- Arsen chose a smaller head over wider shoulders: `HEAD` went from .93 to .87 and the shoulder width is unchanged. This overlaps issue #27.
+- The trapezius rises up to 9 mm, the waist is up to 7.5% wider and 3.5% deeper, the hips 3% wider, and the thighs, calves and arms have some taper.
+- The neck flares 28 mm a side at its base, like her sheet (`NECK_FLARE` in `app/claudia.js`, mirrored in `fit_neck`). Only the sides move: moving the front made a jagged ridge where the head mesh meets the body. Compare: `progress/16-proportions-neck.jpg`.
+- Neck width on the sheet camera, chin to collar, in pixels: 257, 259, 262, 278, 312 at 20 px steps (sheet, read by hand from the second row: 272, 280, 308, 344; main from the second row: 237, 227, 223, 237).
 - The page reshapes the collar skin at runtime (`fitNeck`) but not the tank, so the tank follows the skin as drawn (`follow_collar`). Moving it like the other garments let skin poke through the right strap.
 - Reproduce on main and on this change: `node tests/body.mjs out.jpg` with `--wear=coat`, `--hide=top,pants,socks,shoes`, or `--clip=walk|wave --at=1.4`; `node tests/render.mjs out.jpg --photo-face` for the split view.
