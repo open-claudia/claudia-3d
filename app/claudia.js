@@ -542,7 +542,9 @@ export class Claudia {
     M.skin.colorNode = vec4(mix(albedo, color(0xbd8a77).mul(this.skinTone.body), base).mul(mix(vec3(1), vec3(.62, .50, .46), max(under, neck.mul(.25)))), 1); M.skin.roughnessNode = dat.r; M.skin.emissiveNode = glow(albedo, dat.b.mul(base.oneMinus()));
     const collar = smoothstep(1.524, 1.504, rest.y);   // below this the head is drawn exactly as the body
     this.skinBump = uniform((face ? this.profileParams.skinBump : .34) / 1000);
-    M.skin.normalNode = bump(dat.g, collar.oneMinus().mul(this.skinBump));
+    // nor on the neck, where the paint is stretched and the bump drew dotted specks (#68)
+    const throatSkin = smoothstep(1.575, 1.545, rest.y).mul(smoothstep(.092, .066, rest.z));
+    M.skin.normalNode = bump(dat.g, max(collar, throatSkin).oneMinus().mul(this.skinBump));
     M.skin.clearcoat = .22; M.skin.clearcoatRoughnessNode = dat.r.mul(.75);
     // how much open sky each point sees at rest, measured when the model was built
     const ao = attribute('ao', 'float'), shut = (m, k = .55) => { m.aoNode = ao; const c = m.colorNode; m.colorNode = vec4(c.rgb.mul(mix(float(1 - k), float(1), smoothstep(.0, .62, ao))), 1); };
@@ -1109,7 +1111,7 @@ export class Claudia {
     const P = free.sub(this.uClipN.mul(max(above.add(.001), 0).mul(press).mul(smoothstep(.03, .02, above)))), tan = normalize(mix(g2.sub(g0), g3.sub(g1), kf)), eye = normalize(cameraPosition.sub(P)), across = normalize(cross(tan, eye));
     this.uWidth = uniform(look.width / 1000); this.uPixel = uniform(.0004);     // uPixel: size of a pixel one metre away
     const taper = float(1).sub(pow(t, 4).mul(.75)), px = length(cameraPosition.sub(P)).mul(this.uPixel);
-    const wisp = float(1).sub(fringe.mul(smoothstep(.72, 1, t)).mul(.65));   // fringe ends thin away instead of stopping square
+    const wisp = float(1).sub(smoothstep(.72, 1, t).mul(mix(float(.45), float(.65), fringe)));   // ends thin away instead of stopping square
     mat.positionNode = P.add(across.mul(side).mul(max(this.uWidth.mul(taper), px.mul(.42)).mul(wisp)));
     const vT = varying(tan, 'vHairT'), vM = varying(info1, 'vHairM'), vt = varying(t, 'vHairK'), vR = varying(vec3(rnd(8), rnd(9), rnd(10)), 'vHairR');
     const vG = varying(fract(sin(float(guide).mul(91.3458)).mul(47453.5453)), 'vHairG');   // one value for a whole lock
