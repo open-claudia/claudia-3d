@@ -162,3 +162,8 @@ Her head and body meshes overlap at the base of the neck with different shapes, 
 - SFace 0.73 to 0.72 and landmark error 0.8% to 1.0% on the sheet camera. The difference is all in the neck and shoulders.
 - Still there: the jaw's hard-edged shadow across the neck when her head turns, and peaks at the shoulder corners in a high shrug.
 - Check: `node tests/neck.mjs out.jpg` (add `--coat`, `--plain`, `--bare` or `--webgl`).
+
+## Grey blob beside her shoulder (issue #58)
+It was not a mesh. The key light cast her own shadow on the studio floor far behind her, and the top of her head's showed past her right shoulder (4.7 m back in the sheet view). The Bust view showed a larger silhouette the same way.
+- `app/studio.js` fades her shadow on the backdrop from 1.8 to 3.4 m around where she stands. The shadow at her feet stays; the far end of the long floor shadow is now gone.
+- In the sheet view only the blob's pixels changed. Compare: `progress/21-grey-blob.jpg` (photo, before, after; then Bust and Full).

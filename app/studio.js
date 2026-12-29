@@ -13,12 +13,15 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .05
 const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.minDistance = .45; controls.maxDistance = 7; controls.maxPolarAngle = 1.75; controls.enablePan = false;
 
 // ---- a photo studio: seamless paper, one key, one fill, one rim
-const mark = uniform(.10); const paper = uniform(new THREE.Color(0xa9b0b3)), tread = uniform(0);
+const mark = uniform(.10); const paper = uniform(new THREE.Color(0xa9b0b3)), tread = uniform(0), trail = new THREE.Vector3(), stood = uniform(trail);
 const sweep = (() => {
   const pts = [[0, 0], [5.4, 0]]; for (let i = 1; i <= 16; i++) { const a = i / 16 * Math.PI / 2; pts.push([5.4 + Math.sin(a) * 1.6, 1.6 - Math.cos(a) * 1.6]); } pts.push([7, 9]);
   const g = new THREE.LatheGeometry(pts.map(p => new THREE.Vector2(...p)), 72), m = new THREE.MeshStandardNodeMaterial({ roughness: .95, side: THREE.DoubleSide });
   const d = length(positionWorld.xz), z = positionWorld.z.add(tread), line = smoothstep(.006, .002, abs(fract(z.div(.5)).sub(.5)).mul(.5)).mul(smoothstep(.36, .34, abs(positionWorld.x))).mul(smoothstep(2.2, .8, d));
-  m.colorNode = paper.mul(line.mul(mark).oneMinus()); m.emissiveNode = paper.mul(.24).mul(fract(fract(screenCoordinate.x.mul(.06711056).add(screenCoordinate.y.mul(.00583715))).mul(52.9829189)).sub(.5).mul(.05).add(1)); const s = new THREE.Mesh(g, m); s.receiveShadow = true; return s;
+  m.colorNode = paper.mul(line.mul(mark).oneMinus());
+  // her shadow fades out on the floor behind her: far off, the top of her head's showed past her shoulder as a grey blob
+  m.receivedShadowNode = shadow => mix(shadow, float(1), smoothstep(1.8, 3.4, length(positionWorld.xz.sub(stood.xz))));
+  m.emissiveNode = paper.mul(.24).mul(fract(fract(screenCoordinate.x.mul(.06711056).add(screenCoordinate.y.mul(.00583715))).mul(52.9829189)).sub(.5).mul(.05).add(1)); const s = new THREE.Mesh(g, m); s.receiveShadow = true; return s;
 })(); scene.add(sweep);
 const light = (c, i, shadow) => { const l = new THREE.DirectionalLight(c, i); l.target = new THREE.Object3D(); scene.add(l, l.target); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.0007; l.shadow.normalBias = .011; l.shadow.radius = 5; } return l; };
 const key = light(0xffffff, 3, true), fill = light(0xffffff, 1), rim = light(0xffffff, 1);
@@ -28,7 +31,6 @@ envScene.background = new THREE.Color(.32, .33, .34); softbox(-3, 3, 4, 2.4, 2.4
 const envMap = pmrem.fromScene(envScene, .03).texture; scene.environment = envMap;
 
 export let comparing = false;
-const trail = new THREE.Vector3();
 export const LIGHTS = {
   flash: { name: 'Flash', paper: 0x8f989d, key: [0xfff4ea, 2.35, -.16, .74, 2], fill: [0xeef1f6, .95, 1.5, .15, 1.7], rim: [0xffffff, 1.3, 1.1, 1.0, -1.8], amb: .5, env: .60 },
   window: { name: 'Window', paper: 0xb9b2a6, key: [0xffe9d2, 3.3, -2, 1, .9], fill: [0xbfd0e6, .55, 2, .3, 1.4], rim: [0xffffff, .7, 1.4, .8, -2], amb: .46, env: .56 },
