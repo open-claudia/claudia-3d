@@ -29,7 +29,7 @@ The voice style `claudia.json` isn't published with this project, so without you
 
 | Folder | Contents |
 |---|---|
-| `app/` | The page: `claudia.js` (body, hair, cloth, materials), `studio.js` (lights and cameras), `ui.js` (controls) |
+| `app/` | The page: `claudia.js` (body, hair, cloth, materials), `neck.js` (neck and shoulders), `studio.js` (lights and cameras), `ui.js` (controls) |
 | `pipeline/` | Scripts and source data that build `app/assets` |
 | `scoring/` | Face similarity against the reference photo, with past renders |
 | `tests/` | Draws her from the reference photo's camera |

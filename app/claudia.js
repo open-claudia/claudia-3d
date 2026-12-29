@@ -1,6 +1,7 @@
 // Claudia: a rigged, simulated character for three.js WebGPU.
 // Face: USC ICT-FaceKit fitted to her reference sheet. Body: MakeHuman. Motion: CMU mocap.
 import * as THREE from 'three/webgpu';
+import { neckTarget, nearest } from './neck.js';
 import { Fn, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceIndex, instancedArray, int, ivec2, Loop, max, mix, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionView, positionWorld, pow, select, sin, smoothstep, sqrt, step, textureLoad, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4, length, abs, cos, exp, faceDirection, If, normalWorld } from 'three/tsl';
 
 const TYPES = { float32: Float32Array, uint32: Uint32Array, uint16: Uint16Array, int16: Int16Array, uint8: Uint8Array };
@@ -332,6 +333,117 @@ export class Claudia {
     this.root.add(m); this.parts[name] = m; return m;
   }
 
+  // Moves the body's neck and trapezius onto the shared surface (neck.js); what she wears there follows the skin.
+  joinNeck() {
+    const body = this.parts.body.geometry, B = body.attributes.position.array, was = B.slice(), N = body.attributes.normal.array;
+    const ao = body.attributes.ao.array, extra = body.attributes.extra.array, move = new Float32Array(B.length);
+    for (let i = 0; i < B.length; i += 3) {
+      const t = neckTarget(B[i], B[i + 1], B[i + 2], this.maps.face); if (!t) continue;
+      for (let c = 0; c < 3; c++) { move[i + c] = t.p[c] - B[i + c]; B[i + c] = t.p[c]; }
+    }
+    body.attributes.rest.array.set(B); body.computeVertexNormals();
+    // one smooth contact shadow round the neck, whatever she wears: the new shape was not there when it was baked
+    const near = nearest(B, (x, y, z) => y > 1.40 && Math.abs(x) < .19);
+    const soft = Float32Array.from(ao);
+    for (let v = 0; v < ao.length; v++) {
+      const i = v * 3, t = neckTarget(B[i], B[i + 1], B[i + 2], this.maps.face); if (!t) continue;
+      const l = Math.hypot(...[0, 1, 2].map(c => N[i + c] * (1 - t.w) + t.n[c] * t.w)) || 1;
+      for (let c = 0; c < 3; c++) N[i + c] = (N[i + c] * (1 - t.w) + t.n[c] * t.w) / l;
+      const around = near(B[i], B[i + 1], B[i + 2], 40, 2).reduce((s, [j]) => s + ao[j], 0) / 40;
+      soft[v] = ao[v] + (Math.max(around, .85) - ao[v]) * t.w;
+    }
+    for (let v = 0; v < ao.length; v++) if (soft[v] !== ao[v]) { extra[v * 4 + 3] += (soft[v] - extra[v * 4 + 3]) * smooth(1.45, 1.49, B[v * 3 + 1]); ao[v] = soft[v]; }
+    this.neckNear = near;
+    const skin = nearest(was, (x, y, z) => y > 1.39 && Math.abs(x) < .2);
+    for (const k of ['bra', 'top', 'coat', 'jacket']) {
+      const g = this.parts[k].geometry, P = g.attributes.position.array;
+      for (let i = 0; i < P.length; i += 3) {
+        if (P[i + 1] < 1.40 || Math.abs(P[i]) > .19) continue;
+        const close = skin(P[i], P[i + 1], P[i + 2], 8, 3); if (!close.length) continue;
+        const f = smooth(.036, .016, close[0][2]);
+        for (let c = 0; c < 3; c++) P[i + c] += f * close.reduce((s, [j, w]) => s + w * move[j * 3 + c], 0);
+      }
+      // the back of the coat collar stands 6 mm further out: her nape now reaches it when the head turns
+      if (k === 'coat') for (let i = 0; i < P.length; i += 3) P[i + 2] -= .006 * smooth(1.455, 1.48, P[i + 1]) * smooth(1.53, 1.51, P[i + 1]) * smooth(.10, .06, Math.abs(P[i])) * smooth(-.02, -.04, P[i + 2]);
+      g.attributes.rest.array.set(P); g.computeVertexNormals();
+    }
+  }
+
+  // The same surface for the head mesh, which also takes the body's bone weights and contact shadow there.
+  // Weights are shared by the drawn position, so HEAD's scale is undone on the way back.
+  joinNeckHead(base) {
+    const g = this.parts.h_skin.geometry, src = this.arr('h_skin.src'), h = this.bone.head.rest, head = this.skeleton.bones.indexOf(this.bone.head);
+    const body = this.parts.body.geometry.attributes, BI = body.skinIndex.array, BW = body.skinWeight.array, BN = body.ao.array;
+    this.headBind ??= { si: g.attributes.skinIndex.array.slice(), sw: g.attributes.skinWeight.array.slice(), ao: g.attributes.ao.array.slice() };
+    const { si, sw, ao } = this.headBind, seen = new Map(), before = base.slice();
+    const shares = new Float32Array(src.length), normals = new Int16Array(src.length * 3);
+    for (let i = 0; i < src.length; i++) {
+      const v = src[i], b = v * 3;
+      let j = seen.get(v);
+      if (!j) {
+        const bones = new Map();
+        for (let k = i * 4; k < i * 4 + 4; k++) bones.set(si[k], (bones.get(si[k]) ?? 0) + sw[k]);
+        const own = bones.get(head) ?? 0;
+        const d = [h.x, h.y, h.z].map((c, a) => base[b + a] + own * (HEAD - 1) * (base[b + a] - c));
+        const t = neckTarget(...d, this.maps.face), join = smooth(1.548, 1.505, d[1]) * (t ? 1 : 0);
+        let shade = ao[i];
+        if (join) {
+          const close = this.neckNear(...t.p, 6, 3);
+          if (close.length) {
+            for (const [k, w] of bones) bones.set(k, w * (1 - join));
+            for (const [n, w] of close) for (let k = n * 4; k < n * 4 + 4; k++) bones.set(BI[k], (bones.get(BI[k]) ?? 0) + BW[k] * w * join);
+            shade += (close.reduce((s, [n, w]) => s + BN[n] * w, 0) - shade) * join;
+          }
+        }
+        const four = [...bones].sort((p, q) => q[1] - p[1]).slice(0, 4), sum = four.reduce((s, [, w]) => s + w, 0);
+        while (four.length < 4) four.push([0, 0]);
+        if (t) {
+          const wh = (four.find(([k]) => k === head)?.[1] ?? 0) / sum, scale = 1 + wh * (HEAD - 1);
+          [h.x, h.y, h.z].forEach((c, a) => { base[b + a] = (t.p[a] + wh * (HEAD - 1) * c) / scale; });
+        }
+        seen.set(v, j = { four, sum, shade, t });
+      }
+      j.four.forEach(([k, w], n) => { g.attributes.skinIndex.array[i * 4 + n] = k; g.attributes.skinWeight.array[i * 4 + n] = w / j.sum; });
+      g.attributes.ao.array[i] = j.shade;
+      if (j.t) { shares[i] = j.t.w; for (let a = 0; a < 3; a++) normals[i * 3 + a] = Math.round(j.t.n[a] * 32767); }
+    }
+    g.attributes.skinIndex.needsUpdate = g.attributes.skinWeight.needsUpdate = g.attributes.ao.needsUpdate = true;
+    this.smoothNeck(base, shares, src);
+    // where the two overlap, the head mesh lies just inside the body mesh, or the pair drew in patches
+    for (const [v, { t }] of seen) if (t) { const k = .0011 * t.w * smooth(1.512, 1.500, base[v * 3 + 1]); for (let a = 0; a < 3; a++) base[v * 3 + a] -= t.n[a] * k; }
+    // the skin's paint is laid out by rest position: it moves with the skin, or the collar colour misses the collar
+    const rest = g.attributes.rest.array; this.headRest ??= rest.slice();
+    for (let i = 0; i < src.length; i++) for (let a = 0; a < 3; a++) rest[i * 3 + a] = this.headRest[i * 3 + a] + base[src[i] * 3 + a] - before[src[i] * 3 + a];
+    g.attributes.rest.needsUpdate = true;
+    // the normals made at build time still shade what lies outside the shared surface (without the photo face)
+    for (let v = 0; v < shares.length; v++) {
+      const old = this.maps.face ? 0 : this.neck0[v], w = shares[v], mix = w + old * (1 - w);
+      this.neck[v] = mix;
+      for (let a = 0; a < 3; a++) this.neckN[v * 3 + a] = mix ? Math.round((normals[v * 3 + a] * w + this.neckN0[v * 3 + a] * old * (1 - w)) / mix) : 0;
+    }
+  }
+
+  // Irons the fine folds out of the neck between the shared surface and the jaw (Taubin smoothing, which keeps its girth).
+  smoothNeck(base, shares, src) {
+    const tri = this.parts.h_skin.geometry.index.array, links = new Map(), held = new Float32Array(base.length / 3);
+    const link = (a, b) => (links.get(a) ?? links.set(a, new Set()).get(a)).add(b);
+    for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = src[tri[t + k]], b = src[tri[t + (k + 1) % 3]]; link(a, b); link(b, a); }
+    for (let i = 0; i < src.length; i++) held[src[i]] = shares[i];
+    const move = [];
+    for (const [v, near] of links) {
+      const y = base[v * 3 + 1], z = base[v * 3 + 2], x = Math.abs(base[v * 3]), front = smooth(.02, .06, z);
+      // not the jaw line, the ears or the edge of the mesh
+      const w = smooth(1.488, 1.505, y) * smooth(1.575 - .04 * front, 1.552 - .037 * front, y) * smooth(.085, .065, x) * (1 - held[v]);
+      if (w > .001) move.push([v, w, [...near]]);
+    }
+    const out = new Float32Array(move.length * 3);
+    for (let pass = 0; pass < 60; pass++) {
+      const k = pass % 2 ? -.53 : .5;
+      move.forEach(([v, w, near], m) => { for (let c = 0; c < 3; c++) out[m * 3 + c] = base[v * 3 + c] + k * w * (near.reduce((s, n) => s + base[n * 3 + c], 0) / near.length - base[v * 3 + c]); });
+      move.forEach(([v], m) => base.set(out.subarray(m * 3, m * 3 + 3), v * 3));
+    }
+  }
+
   // ------------------------------------------------------------------ materials
   makeMaterials() {
     const L = this.lights, M = this.mat = {};
@@ -427,7 +539,7 @@ export class Claudia {
     const under = smoothstep(-.15, -.75, normalLocal.y).mul(smoothstep(1.556, 1.535, rest.y)), neck = smoothstep(1.475, 1.53, rest.y).mul(smoothstep(.092, .066, rest.z)).mul(smoothstep(1.575, 1.55, rest.y));
     const base = smoothstep(1.535, 1.492, rest.y);   // the painted neck melts into the body's own colour
     M.skin.colorNode = vec4(mix(albedo, color(0xbd8a77).mul(this.skinTone.body), base).mul(mix(vec3(1), vec3(.62, .50, .46), max(under, neck.mul(.25)))), 1); M.skin.roughnessNode = dat.r; M.skin.emissiveNode = glow(albedo, dat.b.mul(base.oneMinus()));
-    const collar = face ? smoothstep(1.524, 1.504, rest.y) : float(0);
+    const collar = smoothstep(1.524, 1.504, rest.y);   // below this the head is drawn exactly as the body
     this.skinBump = uniform((face ? this.profileParams.skinBump : .34) / 1000);
     M.skin.normalNode = bump(dat.g, collar.oneMinus().mul(this.skinBump));
     M.skin.clearcoat = .22; M.skin.clearcoatRoughnessNode = dat.r.mul(.75);
@@ -446,13 +558,14 @@ export class Claudia {
     M.body = new THREE.MeshPhysicalNodeMaterial({ roughness: .5, specularIntensity: .62, ior: 1.42 });
     M.body.colorNode = bodyCol.mul(hollow); M.body.emissiveNode = glow(bodyCol.mul(hollow), float(0));
     M.body.normalNode = bump(hood.mul(.0006).sub(pit.mul(.0022)), float(1));
+    M.skin.colorNode = vec4(mix(M.skin.colorNode.rgb, bodyCol, collar), 1);
+    M.skin.roughnessNode = mix(dat.r, float(.5), collar);
+    M.skin.clearcoatNode = collar.oneMinus().mul(.22);
+    M.skin.emissiveNode = glow(mix(albedo, bodyCol, collar), dat.b.mul(base.oneMinus()));
     if (face) {
-      M.skin.colorNode = vec4(mix(M.skin.colorNode.rgb, bodyCol, collar), 1);
       const away = clamp(dot(normalize(positionView.negate()), normalView), 0, 1).oneMinus(), outer = max(smoothstep(.028, .055, abs(rest.x)), smoothstep(1.565, 1.54, rest.y));   // the front plane keeps the portrait's own shading
       const flash = k => exp(this.skinTone.falloff.mul(away).mul(k).negate());
       M.skin.colorNode = vec4(M.skin.colorNode.rgb.mul(flash(outer)), 1); M.body.colorNode = bodyCol.mul(hollow).mul(flash(float(1)));
-      M.skin.roughnessNode = mix(dat.r, float(.5), collar);
-      M.skin.clearcoatNode = collar.oneMinus().mul(.22);
     }
     const mouthDark = smoothstep(.035, .085, positionLocal.z);   // the throat falls into shadow
     M.mouth = new THREE.MeshPhysicalNodeMaterial({ color: 0x7c2f2c, roughness: .42, side: THREE.DoubleSide });
@@ -608,6 +721,7 @@ export class Claudia {
     this.skinned('h_lash', M.lash, { cast: false, receive: false });
     this.skinned('bra', M.base, { cast: false }); this.skinned('briefs', M.base, { cast: false }); this.skinned('top', M.top, { cast: false }); this.skinned('pants', M.pants); this.skinned('shoes', M.shoes); this.skinned('socks', M.shoes); this.skinned('footsocks', M.shoes); this.skinned('coat', M.coat);
     this.skinned('trousers', M.trousers).visible = false; this.skinned('jacket', M.jacket).visible = false;
+    this.joinNeck();
     // eyeballs turn about their own centres
     this.eyes = ['L', 'R'].map((s, k) => {
       const c = this.man.eyes.c[k], p = this.arr('h_eye' + s + '.p').slice();
@@ -634,13 +748,13 @@ export class Claudia {
     } else this.fitted = base.slice();
     shapeLowerFace(base, this.lowerFaceParams);
     fitNeck(base, this.maps.face);
+    this.neck0 = this.arr('h_skin.neck'); this.neckN0 = this.arr('h_skin.nn'); const split = this.neck0.length; this.neck = new Float32Array(split); this.neckN = new Int16Array(split * 3);
+    this.joinNeckHead(base);
     this.base = base; this.cur = base.slice(); this.shapes = {};
     for (const [name, mx, len] of this.man.shapes) this.shapes[name] = { i: this.arr('x_' + name + '.i'), d: this.arr('x_' + name + '.d'), k: mx / 32767, len };
     // merged triangles for normals that ignore uv seams
     const s = this.arr('h_skin.src'), idx = this.arr('h_skin.i'); this.skinTri = Uint32Array.from(idx, i => s[i]);
-    this.nrm = new Float32Array(n * 3); this.neck = this.arr('h_skin.neck'); this.neckN = this.arr('h_skin.nn');
-    // Recompute lighting from the fitted surface instead of the original neck.
-    if (this.maps.face) this.neck = new Float32Array(s.length);
+    this.nrm = new Float32Array(n * 3);
     // vertices each lid moves: they must ride over the eyeball, not through it
     const lashSrc = new Set(this.arr('h_lash.src'));
     this.lids = ['L', 'R'].map((q, k) => { const b = this.shapes['eyeBlink_' + q], c = this.man.eyes.c[k]; return { c, v: Array.from(b.i).filter(i => base[i * 3 + 2] > c[2] - .002 && Math.hypot(base[i * 3] - c[0], base[i * 3 + 1] - c[1]) < .026).map(i => [i, lashSrc.has(i) ? .0006 : .0003]) }; });
@@ -743,7 +857,7 @@ export class Claudia {
   reshape() {
     const base = this.fitted.slice();
     if (this.maps.face) this.fitSideOutline(base);
-    shapeLowerFace(base, this.lowerFaceParams); fitNeck(base, this.maps.face);
+    shapeLowerFace(base, this.lowerFaceParams); fitNeck(base, this.maps.face); this.joinNeckHead(base);
     this.base = base; this.applied = null; this.face(0);
     if (this.hairBuffer) {
       this.hairBuffer.array.set(this.hairRest()); this.hairBuffer.needsUpdate = true;
