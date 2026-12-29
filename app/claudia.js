@@ -665,6 +665,8 @@ export class Claudia {
     const rim = length(vec2(rest.x.div(.083), rest.z.sub(.012).div(.080)));
     const shoulder = abs(rest.x).greaterThan(.07).and(rim.greaterThan(1.12)).and(abs(rest.x).lessThan(.3)).and(rest.y.greaterThan(1.44));
     const inCoat = sleeve.or(back).or(side).or(shoulder).and(coatOn);
+    // the head mesh overlaps the body there, so it goes too, or it stands out through the collar as a wedge in Bow (#60)
+    M.skin.opacityNode = select(shoulder.and(abs(rest.x).greaterThan(.084)).and(rest.y.lessThan(1.52)).and(coatOn), float(0), float(1)); M.skin.alphaTest = .5;
     const armpit = abs(rest.x).greaterThan(.10).and(abs(rest.x).lessThan(.21)).and(rest.y.greaterThan(1.22)).and(rest.y.lessThan(1.40));
     const inJacket = sleeve.and(abs(rest.x).greaterThan(.2)).or(back.and(rest.y.greaterThan(1.17)).and(rest.y.lessThan(1.44))).or(side).or(armpit).and(jacketOn);
     M.body.opacityNode = select(covered.or(inCoat).or(inJacket), float(0), float(1)); M.body.alphaTest = .5;

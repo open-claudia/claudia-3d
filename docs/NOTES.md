@@ -167,3 +167,10 @@ Her head and body meshes overlap at the base of the neck with different shapes, 
 It was not a mesh. The key light cast her own shadow on the studio floor far behind her, and the top of her head's showed past her right shoulder (4.7 m back in the sheet view). The Bust view showed a larger silhouette the same way.
 - `app/studio.js` fades her shadow on the backdrop from 1.8 to 3.4 m around where she stands. The shadow at her feet stays; the far end of the long floor shadow is now gone.
 - In the sheet view only the blob's pixels changed. Compare: `progress/21-grey-blob.jpg` (photo, before, after; then Bust and Full).
+
+## Head mesh through the collar (issue #60)
+Since #51 the head mesh reaches about 10 cm out from the centre at the base of her neck and turns with the neck bone, while the coat over it mostly follows the shoulder. In Bow it stood out through the collar as a wedge. Compare: `progress/22-collar-wedge.jpg`.
+- `app/claudia.js` hides the head mesh there while the coat is worn, as it already did the body mesh (`shoulder`), from 8.4 cm out and between 1.44 and 1.52 m.
+- Giving the coat the neck's weights instead crumpled the collar and shoulder.
+- Checked every move in 147 views with the hair hidden: no new holes.
+- Still there: in Bow a small tip of nape crosses the back of the collar (seen at 1.5 s). It was there before.
