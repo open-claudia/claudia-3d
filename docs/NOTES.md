@@ -191,3 +191,10 @@ The same inputs gave slightly different bytes in `skin.jpg`, `claudia.bin` and `
 It was not a mesh or a texture: the ragged tips of her bob cast a hard brown shadow down the side of her neck. Compare: `progress/24-neck-streak.jpg` (photo, before, after; then turned poses before above after).
 - Only the fringe's guides cast hair shadow now (`makeHair` in `app/claudia.js`), so her forehead keeps it. The bob no longer shades her cheek, ears, neck, shoulders or the floor.
 - Still there, turned or in three-quarter: the jaw's own hard-edged shadow across the neck.
+
+## Specks on the coat edge in Bow (issue #57)
+Two causes. Compare: `progress/25-coat-specks.jpg`.
+- Dark dots: the coat's stitch line is thinner than a pixel and had a hard edge. It is now smoothed by pixel size (`line()`), like the tank's seams.
+- Light dots and the faint skin line: the software renderer, not her. Headless Chrome with no graphics card uses SwiftShader, which lets single pixels of tank or skin from behind the coat win. The same page, pose and camera on Mesa llvmpipe has none (`?webgl`, Chrome flags `--use-angle=gl-egl --ignore-gpu-blocklist`; Bow 1, 1.9, 2 and 2.1 s). No mesh or mask change. Not checked on a real graphics card.
+- So check single-pixel specks on llvmpipe or a real card before changing her.
+- `tests/body.mjs` draws her 36 mm lower when the shoes are hidden. To isolate a mesh, set the others' `material.visible = false` instead.
