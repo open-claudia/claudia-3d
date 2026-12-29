@@ -174,3 +174,9 @@ Since #51 the head mesh reaches about 10 cm out from the centre at the base of h
 - Giving the coat the neck's weights instead crumpled the collar and shoulder.
 - Checked every move in 147 views with the hair hidden: no new holes.
 - Still there: in Bow a small tip of nape crosses the back of the collar (seen at 1.5 s). It was there before.
+
+## Smear on a closing eyelid (issue #62)
+With `?photoFace`, the portrait's painted iris, lashes and crease sat on the lids and smeared as a lid slid over the eye. One shared value also averaged both blinks, so a single shut eye got a dark patch. Compare: `progress/23-eyelid-smear.jpg` (blink by smile, before above after), `progress/23-eyelid-smear-hair.jpg`.
+- `app/claudia.js` now tracks each eye's blink and swaps that lid to the rig's own skin, fully by blink 0.45. The mask stops below the brows. Lashes and lid shading fade as before, from 0.2.
+- With both eyes open the sheet render is byte for byte the same as before.
+- Still there: a shut lid is smooth, with no crease, and its lashes are faint.

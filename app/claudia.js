@@ -462,7 +462,7 @@ export class Claudia {
     const uvs = uv().mul(vec2(.5, 1));
     const skin = texture(this.maps.skin, uvs), dat = texture(this.maps.skin2, uvs);
     const face = this.maps.face && texture(this.maps.face, uvs);
-    this.uShut = uniform(0);
+    this.uShut = uniform(new THREE.Vector2());   // each eye's blink: left, right
     let albedo = skin.rgb;
     this.skinTone = Object.fromEntries(Object.entries(PHOTO_SKIN_DEFAULTS).map(([k, v]) => [k, uniform(new THREE.Vector3(...(face ? v : [1, 1, 1])))]));
     const ep = this.eyeParams;
@@ -505,31 +505,32 @@ export class Claudia {
         lashLowerDuctLo: uniform(ep.lashLowerDuctLo), lashLowerDuctHi: uniform(ep.lashLowerDuctHi),
         lashLowerCutHi: uniform(ep.lashLowerCutHi), lashLowerCutLo: uniform(ep.lashLowerCutLo), lashLowerStrandVar: uniform(ep.lashLowerStrandVar),
       };
-      // Photographed lashes stretch across a shut lid. Return to the rig's
-      // painted eyelids locally while the blink is active.
-      const lids = this.man.eyes.c.map(center => {
-        const offset = rest.sub(vec3(...center)).mul(vec3(1, 1.5, 1));
-        return smoothstep(.016, .026, length(offset));
+      // The photo's iris, lashes and crease are painted on the lids, and smear as a
+      // lid slides over the eye. Each lid returns to the rig's own skin as it closes.
+      const coverage = this.man.eyes.c.map((center, k) => {
+        const d = rest.sub(vec3(...center)), y = d.y.div(mix(float(.012), float(.0145), smoothstep(-.004, .004, d.y)));
+        const lid = smoothstep(1.3, .9, length(vec2(d.x.div(.022), y))).mul(smoothstep(-.01, .002, d.z));
+        return lid.mul(smoothstep(0, .45, k ? this.uShut.y : this.uShut.x)).oneMinus();
       });
-      const coverage = mix(float(1), lids[0].mul(lids[1]), this.uShut);
-      albedo = mix(skin.rgb.mul(this.skinTone.lid), face.rgb, face.a.mul(coverage));
+      albedo = mix(skin.rgb.mul(this.skinTone.lid), face.rgb, face.a.mul(coverage[0]).mul(coverage[1]));
       // Feather the shadow from the lash roots across the outer canthus.
-      for (const center of this.man.eyes.c) {
+      for (const [k, center] of this.man.eyes.c.entries()) {
+        const shut = smoothstep(.2, 1, k ? this.uShut.y : this.uShut.x);
         const corner = rest.sub(vec3(float(center[0]).mul(eu.cornerXScale), float(center[1]).add(eu.cornerYOff), float(center[2] + .011)));
-        const shadow = smoothstep(eu.cornerRadOut, eu.cornerRadIn, length(corner.mul(vec3(.85, 1.25, 1)))).mul(this.uShut.mul(-.55).add(1));
+        const shadow = smoothstep(eu.cornerRadOut, eu.cornerRadIn, length(corner.mul(vec3(.85, 1.25, 1)))).mul(shut.mul(-.55).add(1));
         albedo = albedo.mul(shadow.mul(eu.cornerDark.negate()).add(1));
         // Warm the lower waterline and tear duct, fading into adjacent skin.
         const local = rest.sub(vec3(...center));
         const inward = local.x.mul(-Math.sign(center[0]));
         const rim = smoothstep(eu.rimWidthOut, eu.rimWidthIn, abs(local.y.add(eu.rimYOff).sub(local.x.mul(local.x).mul(eu.rimCurve))));
         const duct = smoothstep(.005, .001, length(vec2(inward.sub(eu.ductX), local.y.add(eu.ductY))));
-        const tint = rim.mul(eu.rimStrength).add(duct.mul(eu.ductStrength)).mul(smoothstep(eu.rimInwardHi, eu.rimInwardLo, abs(inward))).mul(smoothstep(.008, .013, local.z)).mul(this.uShut.oneMinus());
+        const tint = rim.mul(eu.rimStrength).add(duct.mul(eu.ductStrength)).mul(smoothstep(eu.rimInwardHi, eu.rimInwardLo, abs(inward))).mul(smoothstep(.008, .013, local.z)).mul(shut.oneMinus());
         albedo = albedo.mul(mix(vec3(1), eu.rimTint, clamp(tint, 0, 1)));
         // Optional subtle upper lashline / eyeliner root darkening along the upper lid arch.
         const outward = local.x.mul(Math.sign(center[0]));
         const upperArch = eu.upperLinerY.sub(local.x.mul(local.x).mul(eu.upperLinerCurve));
         const upperBand = smoothstep(eu.upperLinerWidth, float(.0005), abs(local.y.sub(upperArch)));
-        const upperSpan = smoothstep(.019, .013, abs(inward)).mul(smoothstep(.008, .013, local.z)).mul(this.uShut.mul(-.55).add(1));
+        const upperSpan = smoothstep(.019, .013, abs(inward)).mul(smoothstep(.008, .013, local.z)).mul(shut.mul(-.55).add(1));
         const outerBias = mix(float(1), smoothstep(-.012, .012, outward), eu.upperLinerOuterBias);
         albedo = albedo.mul(upperBand.mul(upperSpan).mul(outerBias).mul(eu.upperLinerDark.negate()).add(1));
       }
@@ -620,7 +621,7 @@ export class Claudia {
     const upper = smoothstep(.49, .51, lu.y);
     const wdBase = mix(face ? eu.lashWidthRoot : float(.21), face ? eu.lashWidthTip : float(.06), tip);
     const wd = face ? wdBase.mul(mix(eu.lashLowerWidthScale, float(1), upper)) : wdBase;
-    M.lash.opacityNode = smoothstep(wd.add(fwidth(cell).mul(.6)), wd.sub(fwidth(cell).mul(.4)), hx).mul(smoothstep(rnd.mul(.3).add(.72), rnd.mul(.3).add(.5), tip.mul(mix(face ? eu.lashLowerTipScale : float(1.7), float(1), upper)))).mul(mix(face ? eu.lashLowerAlpha : float(.5), float(1), upper)).mul(this.uShut.mul(-.55).add(1));
+    M.lash.opacityNode = smoothstep(wd.add(fwidth(cell).mul(.6)), wd.sub(fwidth(cell).mul(.4)), hx).mul(smoothstep(rnd.mul(.3).add(.72), rnd.mul(.3).add(.5), tip.mul(mix(face ? eu.lashLowerTipScale : float(1.7), float(1), upper)))).mul(mix(face ? eu.lashLowerAlpha : float(.5), float(1), upper)).mul(smoothstep(.2, 1, mix(this.uShut.y, this.uShut.x, step(0, rest.x))).mul(-.55).add(1));
     if (face) {
       // Vary lower strand lengths independently of opacity, thinning near the duct.
       const strand = fract(sin(id.mul(7.13)).mul(18537.2));
@@ -917,7 +918,7 @@ export class Claudia {
         for (let i = 0; i < src.length; i++) {
           const v = uv.getY(i), tip = smooth(.93, .08, (v * 6) % 1);
           const fan = smooth(.018, .039, Math.abs(cur[src[i] * 3]));
-          p.array[3 * i + 1] += tip * fan * (v > .5 ? ep.lashCurlUpper * (1 - this.uShut.value) : ep.lashCurlLower);
+          p.array[3 * i + 1] += tip * fan * (v > .5 ? ep.lashCurlUpper * (1 - smooth(.2, 1, cur[src[i] * 3] > 0 ? this.uShut.value.x : this.uShut.value.y)) : ep.lashCurlLower);
         }
       }
       p.needsUpdate = true; if (name === 'h_gums' || name === 'h_teeth') continue;
@@ -1501,7 +1502,7 @@ export class Claudia {
     }
     for (const s of ['_L', '_R']) if (w['eyeBlink' + s]) { w['eyeBlink' + s] = Math.min(1, w['eyeBlink' + s]); const o = 1 - w['eyeBlink' + s]; for (const k of ['eyeSquint', 'eyeWide', 'eyeLookDown', 'eyeLookUp']) if (w[k + s]) w[k + s] *= o; }
     add('jawOpen', -.055 * (1 - Math.min(1, (w.jawOpen ?? 0) * 8)));
-    this.uShut.value = smooth(.2, 1, ((w.eyeBlink_L ?? 0) + (w.eyeBlink_R ?? 0)) / 2);
+    this.uShut.value.set(w.eyeBlink_L ?? 0, w.eyeBlink_R ?? 0);
     this.uLid.value = .36 - .5 * ((w.eyeBlink_L ?? 0) + (w.eyeBlink_R ?? 0)) / 2;
     this.morph(w);
   }
