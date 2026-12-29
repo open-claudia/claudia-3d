@@ -1140,7 +1140,7 @@ export class Claudia {
     // the guides alone, a little wider, are enough to cast the shadow
     const sm = new THREE.MeshBasicNodeMaterial({ side: THREE.DoubleSide, colorWrite: false, depthWrite: false }), i1 = int(instanceIndex).mul(K).add(kk);
     const s0 = point(i1), sd = normalize(point(int(instanceIndex).mul(K).add(kk.add(1).min(K - 1))).sub(point(int(instanceIndex).mul(K).add(kk.sub(1).max(0)))));
-    sm.positionNode = s0.add(normalize(cross(sd, this.uLight.dir.element(0))).mul(side).mul(.0009));
+    sm.positionNode = s0.add(normalize(cross(sd, this.uLight.dir.element(0))).mul(side).mul(.0009).mul(step(.5, meta(int(instanceIndex)).w)));
     const shade = new THREE.Mesh(g, sm); shade.count = n; shade.frustumCulled = false; shade.castShadow = true; m.add(shade);
   }
 
