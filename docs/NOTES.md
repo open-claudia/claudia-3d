@@ -180,3 +180,9 @@ With `?photoFace`, the portrait's painted iris, lashes and crease sat on the lid
 - `app/claudia.js` now tracks each eye's blink and swaps that lid to the rig's own skin, fully by blink 0.45. The mask stops below the brows. Lashes and lid shading fade as before, from 0.2.
 - With both eyes open the sheet render is byte for byte the same as before.
 - Still there: a shut lid is smooth, with no crease, and its lashes are faint.
+
+## Reproducible build (issue #63)
+The same inputs gave slightly different bytes in `skin.jpg`, `claudia.bin` and `claudia.json` depending on NumPy/SciPy versions, thread count and CPU instructions.
+- `requirements.txt` pins NumPy, SciPy and Pillow. `build.sh` uses one BLAS thread and, on x86-64, the AVX2 code path. Change any of these and rebuild and commit the assets together.
+- `pipeline/hair.npz` is no longer tracked; every build makes it.
+- Checked on x86-64 Linux only. An Apple Silicon Mac may still differ in the last digits.
