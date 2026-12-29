@@ -1,0 +1,10 @@
+{
+  "name": "claudia-3d-mcp",
+  "version": "0.1.0",
+  "description": "Stdio MCP bridge to the Claudia 3D studio over a Trystero WebRTC room",
+  "private": true,
+  "type": "module",
+  "bin": { "claudia-3d-mcp": "./bin.js" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "trystero": "0.27.0", "werift": "0.29.4" }
+}

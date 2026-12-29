@@ -43,6 +43,19 @@ input[type=range]{height:44px;margin:0;accent-color:var(--clay);cursor:pointer}
 .switch:checked{background:var(--on);box-shadow:none}
 .switch:checked::before{transform:translateX(18px);background:var(--bg)}
 #muscles{margin-top:8px}
+#timeline{display:flex;align-items:flex-start;gap:12px;margin-top:12px}
+#timeline button,#copyLink,#card-link .chips button{min-height:44px;border:0;border-radius:8px;background:var(--well);cursor:pointer;padding:0 14px}
+#playPause{width:72px;flex:none}
+#track{flex:1}
+#track input{display:block;width:100%}
+#marks{position:relative;height:42px;margin:-10px 8px 0}
+#marks button{position:absolute;left:calc(var(--at) * 100%);transform:translateX(calc(var(--at) * -100%));min-height:30px!important;padding:0!important;background:none!important;font-size:11px;color:var(--soft);line-height:1.2;white-space:nowrap}
+#marks button::before{content:"";display:block;width:2px;height:10px;margin:0 auto 2px;background:currentColor}
+#marks button.low{padding-top:12px!important}
+#marks button.low::before{height:10px}
+#marks button:hover{color:var(--ink)}
+#copyLink{margin-top:8px}
+#linkNote,#linkStatus{overflow-wrap:anywhere}
 form{display:grid;gap:8px}
 form label{color:var(--soft);font-size:14px}
 textarea{width:100%;font-size:16px;padding:10px 12px;border:1.5px solid var(--soft);border-radius:8px;background:transparent;resize:vertical;min-height:72px}

@@ -1,9 +1,9 @@
 // test helper: read the frame back (software WebGPU can't present to a canvas)
 const cache={};
-export async function shot(T,r,draw,w,h,q=.92){let rt=cache[w+'x'+h]??=new T.RenderTarget(w,h,{samples:4});
+export async function shot(T,r,draw,w,h,q=.92,flip=false){let rt=cache[w+'x'+h]??=new T.RenderTarget(w,h,{samples:4});
 const o=r.getOutputRenderTarget();r.setOutputRenderTarget(rt);await draw();r.setOutputRenderTarget(o);
 const p=await r.readRenderTargetPixelsAsync(rt,0,0,w,h);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d'),d=x.createImageData(w,h);
-const st=Math.ceil(w*4/256)*256;for(let y=0;y<h;y++){const s=p.length>=st*(h-1)+w*4&&p.length!==w*h*4?y*st:y*w*4;d.data.set(p.subarray(s,s+w*4),y*w*4)}for(let i=3;i<d.data.length;i+=4)d.data[i]=255;x.putImageData(d,0,0);return c.toDataURL('image/jpeg',q)}
+const st=Math.ceil(w*4/256)*256;for(let y=0;y<h;y++){const s=p.length>=st*(h-1)+w*4&&p.length!==w*h*4?y*st:y*w*4;d.data.set(p.subarray(s,s+w*4),(flip?h-1-y:y)*w*4)}for(let i=3;i<d.data.length;i+=4)d.data[i]=255;x.putImageData(d,0,0);return c.toDataURL('image/jpeg',q)}
 
 // ?test: no draw loop; the harness steps the clock and asks for the frames it wants
 export function bench(o) {

@@ -2,6 +2,7 @@
 // Face: USC ICT-FaceKit fitted to her reference sheet. Body: MakeHuman. Motion: CMU mocap.
 import * as THREE from 'three/webgpu';
 import { neckTarget, nearest } from './neck.js';
+import { MARKERS } from './poses.js';
 import { Fn, attribute, cameraPosition, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, instanceIndex, instancedArray, int, ivec2, Loop, max, mix, mx_noise_float, normalize, normalLocal, normalView, positionLocal, positionView, positionWorld, pow, select, sin, smoothstep, sqrt, step, textureLoad, texture, uniform, uniformArray, uv, varying, vec2, vec3, vec4, length, abs, cos, exp, faceDirection, If, normalWorld } from 'three/tsl';
 
 const TYPES = { float32: Float32Array, uint32: Uint32Array, uint16: Uint16Array, int16: Int16Array, uint8: Uint8Array };
@@ -235,6 +236,7 @@ export class Claudia {
     this.lookAmount = 1;
     this.clip = 'idle'; this.time = 0; this.fade = 1; this.prev = null;
     this.speed = 0; this.frozen = false;
+    this.paused = false; this.joints = null;   // stopped on one frame; a held pose's joint angles
     this.eye = { yaw: 0, pitch: 0, sx: 0, sy: 0, next: 1 };
     this.headTurn = { yaw: 0, pitch: 0 };
     this.blink = { t: -1, next: 2.2 };
@@ -268,6 +270,7 @@ export class Claudia {
     if (face) { face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 8; }
     this.maps = { skin, skin2, face };
     this.makeSkeleton(); this.makeMaterials(); this.makeMeshes(); this.makeFace(); this.makeHair(); this.makeSkirt(); this.makeClip();
+    this.findMarkers();
     this.pose(0); this.root.updateMatrixWorld(true); this.resetSim = true;
     return this;
   }
@@ -1296,6 +1299,42 @@ export class Claudia {
     this.prev = { clip: this.clip, time: this.time }; this.clip = name; this.time = 0; this.fade = 0; this.fadeTime = fade;
   }
 
+  duration(clip) { const c = this.mot.clips[clip]; return (c.loop ? c.n : c.n - 1) / 30; }
+
+  // The named moments of every clip, in seconds, from how high its bones get (see MARKERS in poses.js).
+  findMarkers() {
+    const names = this.mot.bones, q = names.map(() => new THREE.Quaternion()), r = new THREE.Vector3(), v = new THREE.Vector3();
+    this.markers = {};
+    for (const [clip, c] of Object.entries(this.mot.clips)) {
+      const out = this.markers[clip] = { start: 0 }, heights = {};
+      const height = bones => heights[bones] ??= Array.from({ length: c.n }, (_, f) => {
+        this.sample(clip, f / 30, q, r); names.forEach((n, i) => this.bone[n].quaternion.copy(q[i])); this.bone.hips.position.copy(r); this.root.updateMatrixWorld(true);
+        return bones.map(b => v.setFromMatrixPosition(this.bone[b].matrixWorld).y);
+      });
+      for (const [name, how] of Object.entries(MARKERS[clip] ?? {})) {
+        if (typeof how === 'number') { out[name] = how; continue; }
+        const [kind] = how, ys = height(how.at(-1)).map(y => kind === 'high' ? Math.max(...y) : Math.min(...y));
+        let f = ys.indexOf(kind === 'high' ? Math.max(...ys) : Math.min(...ys));
+        if (kind === 'back') { f = Math.round(out[how[1]] * 30); const half = (ys[f] + Math.max(...ys.slice(f))) / 2; while (f < ys.length - 1 && ys[f] < half) f++; }
+        out[name] = f / 30;
+      }
+      if (!c.loop) out.end = this.duration(clip);
+    }
+  }
+
+  // Stop on one frame of a clip, or on a held pose. What she does there depends only on what is asked for, not on what
+  // came before or where the camera is: she stops looking at it, and hair and coat settle from scratch.
+  hold({ clip = 'idle', time = 0, joints = null }) {
+    this.clip = clip; this.time = this.clock = Math.min(Math.max(0, time), this.duration(clip)); this.prev = null; this.fade = 1;
+    this.paused = true; this.joints = joints; this.frozen = !!joints; this.speech = null;
+    this.abduct = this.open = this.rest = this.level = undefined; this.headTurn = { yaw: 0, pitch: 0 };
+    this.eye = { yaw: 0, pitch: 0, sx: 0, sy: 0, next: 1 }; this.blink = { t: -1, next: 2.2 }; this.weights = { ...this.mood };
+    this._lh = this._lag = undefined; this.acc = 0; this.uTime.value = 0; this.resetSim = true;
+    this.update(0);
+  }
+
+  release() { this.paused = false; if (this.joints) this.frozen = false; this.joints = null; }
+
   sample(clip, time, q, r) {
     const c = this.mot.clips[clip], n = c.n, B = this.mot.bones.length; let f = time * 30;
     f = c.loop ? ((f % n) + n) % n : Math.min(f, n - 1.001);
@@ -1337,7 +1376,7 @@ export class Claudia {
   pose(dt) {
     const names = this.mot.bones, T = this._t ??= { a: names.map(() => new THREE.Quaternion()), b: names.map(() => new THREE.Quaternion()), ra: new THREE.Vector3(), rb: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), w: new THREE.Quaternion() };
     this.time += dt; const c = this.mot.clips[this.clip];
-    if (!c.loop && this.time > c.n / 30 - .55) this.play(this.after ?? 'idle', .55);
+    if (!this.paused && !c.loop && this.time > c.n / 30 - .55) this.play(this.after ?? 'idle', .55);
     this.sample(this.clip, this.time, T.a, T.ra);
     let sp = this.mot.clips[this.clip].speed;
     if (this.fade < 1 && this.prev) {
@@ -1354,11 +1393,13 @@ export class Claudia {
       T.w.set(ax.x * d, ax.y * d, ax.z * d, q.w).normalize(); T.q.identity().slerp(T.w, .5); this.bone['twist' + s].quaternion.copy(T.q); h.quaternion.premultiply(T.q.invert());
     }
     // room for the coat between arm and hip
-    const ab = .13 * (this.parts.coat?.visible ? 1 : this.parts.jacket?.visible ? .8 : .45) * ({ idle: 1, talk: .8, walk: .9 }[this.clip] ?? .3); this.abduct = damp(this.abduct ?? ab, ab, 5, dt || 1);
+    const ab = .13 * (this.parts.coat?.visible ? 1 : this.parts.jacket?.visible ? .8 : .45) * ({ idle: 1, talk: .8, walk: .9 }[this.clip] ?? .3);
+    // paused, these stay put; on a frame held afresh (hold) they start where they would settle, so it never depends on what came before
+    const ease = this.paused ? 0 : dt || 1; this.abduct = damp(this.abduct ?? ab, ab, 5, ease);
     this.bone.armL.quaternion.premultiply(T.q.setFromAxisAngle(T.v.set(0, 0, 1), this.abduct)); this.bone.armR.quaternion.premultiply(T.q.setFromAxisAngle(T.v.set(0, 0, 1), -this.abduct));
     // relaxed hands
-    const open = this.open = damp(this.open ?? 0, { wave: 1, shrug: .6, talk: .35, dance: .3 }[this.clip] ?? 0, 6, dt || 1);
-    const rest = this.rest = damp(this.rest ?? 1, this.clip === 'idle' ? 1 : 0, 6, dt || 1);   // standing, the fingers sit a little closer together
+    const wide = { wave: 1, shrug: .6, talk: .35, dance: .3 }[this.clip] ?? 0, open = this.open = damp(this.open ?? (this.paused ? wide : 0), wide, 6, ease);
+    const still = this.clip === 'idle' ? 1 : 0, rest = this.rest = damp(this.rest ?? (this.paused ? still : 1), still, 6, ease);   // standing, the fingers sit a little closer together
     for (const s of 'LR') for (let f = 1; f <= 5; f++) for (let k = 1; k <= 3; k++) {
       // Added to the model's own slight curl; negative bends toward the palm. Open hands (waving) flatten out.
       const n = `f${f}${k}${s}`, curl = f === 1 ? [0, .06, .08][k - 1] : [.08, .10, .08][k - 1] + (f - 2) * [.045, .055, .03][k - 1];
@@ -1491,8 +1532,8 @@ export class Claudia {
   face(dt) {
     const w = {}, add = (k, v) => { w[k] = (w[k] ?? 0) + v; }, target = this.mood;
     for (const k of new Set([...Object.keys(this.weights), ...Object.keys(target)])) { const v = damp(this.weights[k] ?? 0, target[k] ?? 0, 7, dt); if (Math.abs(v) < .001 && !target[k]) delete this.weights[k]; else { this.weights[k] = v; add(k, v); } }
-    if (this.speech) for (const [k, v] of Object.entries(this.speak(dt))) add(k, v);
-    const b = this.blink; if (!this.frozen) { if (b.t < 0 && (b.next -= dt) < 0) b.t = 0; if (b.t >= 0) { b.t += dt; const x = b.t < .075 ? smooth(0, .075, b.t) : 1 - smooth(.10, .26, b.t); add('eyeBlink_L', x); add('eyeBlink_R', x); if (b.t > .27) { b.t = -1; b.next = Math.random() < .15 ? .12 : 1.6 + Math.random() * 3.6; } } }
+    if (this.speech) for (const [k, v] of Object.entries(this.speak(this.paused ? 0 : dt))) add(k, v);
+    const b = this.blink; if (!this.frozen) { const on = this.paused ? 0 : dt; if (b.t < 0 && (b.next -= on) < 0) b.t = 0; if (b.t >= 0) { b.t += on; const x = b.t < .075 ? smooth(0, .075, b.t) : 1 - smooth(.10, .26, b.t); add('eyeBlink_L', x); add('eyeBlink_R', x); if (b.t > .27) { b.t = -1; b.next = Math.random() < .15 ? .12 : 1.6 + Math.random() * 3.6; } } }
     const e = this.eye, X = Math.min(1, Math.abs(e.yaw) / .5), Y = Math.min(1, Math.abs(e.pitch) / .4);
     if (e.yaw > 0) { add('eyeLookOut_L', X); add('eyeLookIn_R', X); } else { add('eyeLookIn_L', X); add('eyeLookOut_R', X); }
     for (const s of ['_L', '_R']) add((e.pitch > 0 ? 'eyeLookUp' : 'eyeLookDown') + s, Y * .9);
@@ -1528,9 +1569,14 @@ export class Claudia {
 
   // ------------------------------------------------------------------ frame
   update(dt) {
-    dt = Math.min(dt, .1); this.clock += dt;
-    this.pose(dt); this.gaze(dt); this.face(dt); this.root.updateMatrixWorld(true);
-    this.simulate(dt);
+    dt = Math.min(dt, .1); const move = this.paused ? 0 : dt; this.clock += move;
+    this.pose(move); this.gaze(move); this.face(dt);
+    if (this.joints) {
+      for (const b of this.skeleton.bones) b.quaternion.identity();
+      for (const [n, a] of Object.entries(this.joints)) this.bone[n].quaternion.setFromEuler(new THREE.Euler(...a.map(THREE.MathUtils.degToRad)));
+    }
+    this.root.updateMatrixWorld(true);
+    this.simulate(move);
   }
 
   // fingers rest side by side; the model was built with them spread
@@ -1545,7 +1591,7 @@ export class Claudia {
     const at = (n, x, y, z) => v.set(x, y, z).applyMatrix4(this.bone[n].matrixWorld), h = this.bone.head.rest;
     const reset = this.resetSim; this.resetSim = false;
     this.acc = Math.min((this.acc ?? 0) + dt, .05); let steps = 0; const step = 1 / 60; while (this.acc >= step - 1e-4) { this.acc -= step; steps++; }
-    if (reset) steps = Math.max(steps, 1);
+    if (reset) steps = this.paused ? 60 : Math.max(steps, 1);   // held on a frame, the hair gets a second to fall into place
     // A reset drops the coat skirt on the pose she is in now and lets it settle before anything is drawn, so restoring a pose never shows it cutting through her
     if (reset && this.parts.skirt.visible) for (let i = 0; i < 120; i++) this.stepSkirt(step, i === 0);
     const head = (n, r, p) => this.ball[n].set(p.x, p.y, p.z, r);

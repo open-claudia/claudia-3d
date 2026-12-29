@@ -19,9 +19,26 @@ The photo overlay on the animated head is on by default; add `?photoFace=0` to s
 
 The voice style `claudia.json` isn't published with this project, so without your own copy the page says it is missing. Add `?speech=wasm` to skip WebGPU. The model is under [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE), which restricts what you may use it for and requires saying the speech is machine-made.
 
+## Stop her on a frame
+
+The Move card pauses the current move and scrubs through it; the ticks under the slider are named moments (`bow.deepest`). "Copy link to this frame" gives a link that opens paused on the same pose and camera. You can also write one:
+
+    ?pose=bow.deepest&view=back     # a marker, or a held pose: rest, turned, shrug, arms-up
+    ?move=bow&t=1.2&view=side       # seconds into a move
+
+Views: `front`, `three-quarter`, `side`, `back`, `over-left-shoulder`, `face`, `bust`, `full`. Poses, markers and views are in `app/poses.js`.
+
+## Let an agent drive her
+
+The same actions are tools (`app/tools.js`): `list_poses`, `set_pose`, `play`, `pause`, `set_view`, `set_outfit`, `set_mood`, `capture_screenshot`.
+
+- **In the browser:** they are offered over WebMCP wherever the browser has it.
+- **From another machine:** open the page with `?link=1` and follow [mcp/claudia-3d-mcp](mcp/claudia-3d-mcp/README.md). It connects peer to peer over WebRTC, read-only until you switch on "Let it change her". Both ends need outgoing UDP.
+
 ## What still uses the internet
 
-- **Running her:** nothing. three.js 0.180.0 is in `app/vendor/`.
+- **Running her:** nothing. three.js 0.180.0 and Trystero 0.27.0 are in `app/vendor/`.
+- **The agent link:** off unless you open `?link=1` or switch it on. It then finds your agent through public Nostr relays and STUN servers; the data goes directly between the two, encrypted.
 - **Speech:** `./setup-voice.sh` downloads the model and ONNX Runtime once, checking each against a pinned checksum. After that it works offline. The footer's credit link opens claudia.gallery only if you click it. "Speak out loud" uses the browser's own voices, and some of Chrome's voices are online ones; she still mouths the words without them.
 - **Rebuilding or scoring her:** `./setup-pipeline.sh` downloads Python packages once. After that both work offline.
 
@@ -30,6 +47,7 @@ The voice style `claudia.json` isn't published with this project, so without you
 | Folder | Contents |
 |---|---|
 | `app/` | The page: `claudia.js` (body, hair, cloth, materials), `neck.js` (neck and shoulders), `studio.js` (lights and cameras), `ui.js` (controls) |
+| `mcp/` | The bridge an agent uses to reach the studio's tools |
 | `pipeline/` | Scripts and source data that build `app/assets` |
 | `scoring/` | Face similarity against the reference photo, with past renders |
 | `tests/` | Draws her from the reference photo's camera |
@@ -42,6 +60,8 @@ The voice style `claudia.json` isn't published with this project, so without you
     ./setup-pipeline.sh                               # once; needs Python 3.11 or newer
     ./build.sh                                        # rebuilds app/assets, about a minute
     node tests/render.mjs renders/new.jpg             # uses your installed Chrome
+    node tests/frame.mjs && node tests/webmcp.mjs     # frame links, pause and scrub, agent tools
+    node tests/link.mjs                               # the P2P link; needs the internet
     .venv/bin/python scoring/score.py renders/new.jpg
 
 `build.sh` replaces the files in `app/assets`, so commit or copy the folder first. With nothing edited, it should leave `git status` clean on x86-64 Linux. If it does not, rerun `./setup-pipeline.sh` to get the pinned versions.
@@ -92,4 +112,4 @@ To refit her skin tone to the front, three-quarter and side photos together:
 
 ## Credits
 
-Speech: Supertonic 3 by Supertone (weights OpenRAIL-M, sample code MIT) and ONNX Runtime (MIT). Character: Claudia by anabology, claudia.gallery. A fan work, not affiliated with Anthropic. Face rig: ICT-FaceKit, MIT licence, © 2020 USC Institute for Creative Technologies. Body: MakeHuman, CC0. Motion: mocap.cs.cmu.edu. three.js: MIT. Face models: YuNet and SFace from OpenCV Zoo, and MediaPipe Face Landmarker.
+Speech: Supertonic 3 by Supertone (weights OpenRAIL-M, sample code MIT) and ONNX Runtime (MIT). Character: Claudia by anabology, claudia.gallery. A fan work, not affiliated with Anthropic. Face rig: ICT-FaceKit, MIT licence, © 2020 USC Institute for Creative Technologies. Body: MakeHuman, CC0. Motion: mocap.cs.cmu.edu. three.js: MIT. Trystero: MIT. Face models: YuNet and SFace from OpenCV Zoo, and MediaPipe Face Landmarker.

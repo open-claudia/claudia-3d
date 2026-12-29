@@ -98,8 +98,10 @@ function follow(dt) {
   hips.setFromMatrixPosition(claudia.bone.hips.matrixWorld); step.set(hips.x, 0, hips.z + .055).sub(trail).multiplyScalar(1 - Math.exp(-3.2 * dt));
   trail.add(step); controls.target.add(step); camera.position.add(step);
 }
-export function tick(dt) { if (!comparing) { follow(dt); controls.update(); } aim(); grain(); claudia.look.copy(camera.position); claudia.update(dt); tread.value += claudia.speed * dt; }
-export { trail, renderer, scene, camera, controls, THREE, size };
+export function tick(dt) { if (!comparing) { if (!claudia.paused) follow(dt); controls.update(); } aim(); grain(); claudia.look.copy(camera.position); claudia.update(dt); if (!claudia.paused) tread.value += claudia.speed * dt; }
+// a held frame: the camera is put where the walk would have brought it, so the same frame is always seen from the same place
+export function settle() { hips.setFromMatrixPosition(claudia.bone.hips.matrixWorld); step.set(hips.x, 0, hips.z + .055).sub(trail); trail.add(step); controls.target.add(step); camera.position.add(step); tread.value = 0; controls.update(); aim(); }
+export { trail, renderer, scene, camera, controls, THREE, size, stage };
 import('./ui.js').then(async ui => {
   if (!params.has('test')) return ui.start();
   const { bench } = await import('./shot.js'); bench({ claudia, THREE, renderer, scene, camera, controls, tick, frame, setLight, compare, aim, size, stage, ui });

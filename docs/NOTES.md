@@ -207,3 +207,10 @@ With her head 35 degrees to her left, the jaw cast a hard, jagged shadow on her 
 - Sheet camera: only the hair tips and the jaw's underside changed. SFace 0.72 to 0.71, landmark error 1.0% both (llvmpipe and SwiftShader only, no graphics card).
 - Still there: faint vertical streaks under the jaw, from the stretched paint.
 - To check single-mesh shadows, turn off the light's `castShadow`; toggling a mesh's did nothing after its first frame.
+
+## Frames, links and agent tools (issue #69)
+- `app/tools.js` is the one place for pose, play, view, outfit, mood and capture. The timeline, frame links, WebMCP and the P2P link all call it.
+- `claudia.hold()` makes a frame depend only on what is asked: she stops looking at the camera, blink and sway are reset, and the hair settles for a fixed second. So a plain Pause and a link to the same moment differ slightly in gaze; "Copy link" holds her afresh first, so the link matches what is then on screen.
+- Markers are computed from the motion (`MARKERS` in `app/poses.js`), so retiming a clip moves them. No rebuild of `app/assets` is needed.
+- A link carries pose and camera, not outfit, mood or light.
+- The P2P link has no TURN server: a network that blocks outgoing UDP cannot use it. A company Chrome policy that forbids non-proxied UDP (`WebRtcIPHandling`) blocks it too.
