@@ -1,5 +1,6 @@
-numpy>=2.1
-scipy>=1.14
-pillow>=11
+# exact versions: others build app/assets with slightly different bytes
+numpy==2.4.6
+scipy==1.17.1
+pillow==13.0.0
 mediapipe
 opencv-contrib-python

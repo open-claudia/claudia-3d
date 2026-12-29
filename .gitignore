@@ -7,3 +7,4 @@ pipeline/t/*
 # downloaded by ./setup-voice.sh, plus the unpublished voice style: never commit
 app/voice/
 pipeline/stage1.npz
+pipeline/hair.npz
