@@ -128,7 +128,7 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 `pipeline/shape.py` reshapes the finished rest-pose body, garments and skirt anchors in one pass, so layers keep their spacing. No joint moves. Compare: `progress/16-proportions-*.jpg`.
 - Arsen chose a smaller head over wider shoulders: `HEAD` went from .93 to .87 and the shoulder width is unchanged. This overlaps issue #27.
 - The trapezius rises up to 9 mm, the waist is up to 7.5% wider and 3.5% deeper, the hips 3% wider, and the thighs, calves and arms have some taper.
-- The neck flares 28 mm a side at its base, like her sheet (`NECK_FLARE` in `app/claudia.js`, mirrored in `fit_neck`). Only the sides move: moving the front made a jagged ridge where the head mesh meets the body. Compare: `progress/16-proportions-neck.jpg`.
+- (Issue #51 replaced this shape at runtime.) The neck flares 28 mm a side at its base, like her sheet (`NECK_FLARE` in `app/claudia.js`, mirrored in `fit_neck`). Only the sides move: moving the front made a jagged ridge where the head mesh meets the body. Compare: `progress/16-proportions-neck.jpg`.
 - Neck width on the sheet camera, chin to collar, in pixels: 257, 259, 262, 278, 312 at 20 px steps (sheet, read by hand from the second row: 272, 280, 308, 344; main from the second row: 237, 227, 223, 237).
 - The page reshapes the collar skin at runtime (`fitNeck`) but not the tank, so the tank follows the skin as drawn (`follow_collar`). Moving it like the other garments let skin poke through the right strap.
 - Reproduce on main and on this change: `node tests/body.mjs out.jpg` with `--wear=coat`, `--hide=top,pants,socks,shoes`, or `--clip=walk|wave --at=1.4`; `node tests/render.mjs out.jpg --photo-face` for the split view.
@@ -151,3 +151,14 @@ In Bow, two bits of shoulder skin came through the coat beside the standing coll
 - `app/claudia.js` now also hides skin on the top of her shoulder outside the collar (`shoulder`) while the coat is worn.
 - At the back of the collar the coat is 6 mm further out (`nape_` in `pipeline/clothes.py`). Masking didn't work there: it also hid neck skin seen inside the collar, and the head mesh came through too.
 - Checked in Bow at 1, 1.9, 2 and 2.1 s, Wave at 0.7, 1.4 and 2.2 s, and Stand. Other moves not checked.
+
+## Neck and shoulders on one surface (issue #51)
+Her head and body meshes overlap at the base of the neck with different shapes, normals, shadows and weights: a ragged step, worst with the head turned, over a flat shoulder shelf. No asset rebuild. Compare: `progress/20-neck.jpg`.
+- `app/neck.js` moves both, in the rest pose, onto the neck and trapezius of GNM Body (the #52 shape), sampled into `app/neck-target.js` by `pipeline/neck_target.py`. There they share normals, bone weights and contact shadow.
+- Only the shape is GNM's. It carries the neck about 4 cm further forward than hers, so it is slid back to her own throat line (`MINE`); her face pixels are unchanged.
+- The head mesh sits 1.1 mm inside the body where they overlap. Level with it, it showed in patches. Cutting it off with `alphaTest` left a pinhole at the nape.
+- The tank, bra, coat and jacket follow the skin (`joinNeck`); the back of the coat collar is 6 mm further out again.
+- The painted head now takes the body's colour below the collar without `?photoFace` too.
+- SFace 0.73 to 0.72 and landmark error 0.8% to 1.0% on the sheet camera. The difference is all in the neck and shoulders.
+- Still there: the jaw's hard-edged shadow across the neck when her head turns, and peaks at the shoulder corners in a high shrug.
+- Check: `node tests/neck.mjs out.jpg` (add `--coat`, `--plain`, `--bare` or `--webgl`).
