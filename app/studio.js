@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Claudia, HEAD } from './claudia.js';
-import { color, float, fract, abs, fwidth, mix, smoothstep, uniform, positionWorld, length, vec2, vec3, screenCoordinate } from 'three/tsl';
+import { Fn, If, Loop, PCFSoftShadowFilter, texture, sqrt, cos, sin, color, float, fract, abs, fwidth, mix, smoothstep, uniform, positionWorld, length, vec2, vec3, screenCoordinate } from 'three/tsl';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
 const stage = $('stage');
@@ -25,6 +25,21 @@ const sweep = (() => {
 })(); scene.add(sweep);
 const light = (c, i, shadow) => { const l = new THREE.DirectionalLight(c, i); l.target = new THREE.Object3D(); scene.add(l, l.target); if (shadow) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); l.shadow.bias = -.0007; l.shadow.normalBias = .011; l.shadow.radius = 5; } return l; };
 const key = light(0xffffff, 3, true), fill = light(0xffffff, 1), rim = light(0xffffff, 1);
+// the jaw's shadow on her neck is soft (#68): a wide blur there only, so her face and fringe keep their shading
+const throat = uniform(new THREE.Vector3()), soft = uniform(0);
+key.shadow.filterNode = Fn(({ depthTexture, shadowCoord, shadow, depthLayer }) => {
+  const near = smoothstep(.13, .08, length(positionWorld.sub(throat)));
+  const out = float(PCFSoftShadowFilter({ depthTexture, shadowCoord, shadow, depthLayer })).toVar();
+  If(near.greaterThan(0), () => {
+    const sum = float(0).toVar();
+    Loop(48, ({ i }) => {   // a spiral that fills the disc evenly, the same at every pixel, so it adds no grain
+      const r = sqrt(float(i).add(.5).div(48)).mul(soft), a = float(i).mul(2.399963);
+      sum.addAssign(texture(depthTexture, shadowCoord.xy.add(vec2(cos(a), sin(a)).mul(r))).compare(shadowCoord.z));
+    });
+    out.assign(mix(out, sum.div(48), near));
+  });
+  return out;
+});
 const envScene = new THREE.Scene(), env = {}; const pmrem = new THREE.PMREMGenerator(renderer);
 const softbox = (x, y, z, w, h, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m); };
 envScene.background = new THREE.Color(.32, .33, .34); softbox(-3, 3, 4, 2.4, 2.4, 5); softbox(5, 1.5, 1, 1.2, 4, 2.2); softbox(0, 5, 0, 5, 5, 1.3); softbox(-5, 1, -2, 1, 4, 2);
@@ -54,6 +69,7 @@ export function aim() {
   const t = controls.target, r = THREE.MathUtils.clamp(camera.position.distanceTo(t) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.5, .34, 1.35);
   for (const l of [key, fill, rim]) { l.target.position.copy(t); l.position.copy(t).addScaledVector(l.dirv, 4); l.target.updateMatrixWorld(); l.updateMatrixWorld(); }
   const c = key.shadow.camera; if (Math.abs(c.right - r) > .02) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 1.5; c.far = 13; c.updateProjectionMatrix(); }
+  throat.value.setFromMatrixPosition(claudia.bone.neck.matrixWorld).y += .03; soft.value = .012 / (c.right - c.left);   // 12 mm
   claudia.setLights([key, fill, rim]);
 }
 export const SHOTS = { face: [[.14, 1.60, 1.30], [-.05, 1.575, .03]], bust: [[.35, 1.52, 2.9], [0, 1.40, 0]], full: [[.7, 1.25, 5.4], [0, .92, 0]] };

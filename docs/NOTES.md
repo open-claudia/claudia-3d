@@ -198,3 +198,12 @@ Two causes. Compare: `progress/25-coat-specks.jpg`.
 - Light dots and the faint skin line: the software renderer, not her. Headless Chrome with no graphics card uses SwiftShader, which lets single pixels of tank or skin from behind the coat win. The same page, pose and camera on Mesa llvmpipe has none (`?webgl`, Chrome flags `--use-angle=gl-egl --ignore-gpu-blocklist`; Bow 1, 1.9, 2 and 2.1 s). No mesh or mask change. Not checked on a real graphics card.
 - So check single-pixel specks on llvmpipe or a real card before changing her.
 - `tests/body.mjs` draws her 36 mm lower when the shoes are hidden. To isolate a mesh, set the others' `material.visible = false` instead.
+
+## Turned head: jaw shadow and neck specks (issue #68)
+With her head 35 degrees to her left, the jaw cast a hard, jagged shadow on her neck, with dotted specks down the far side. Compare: `progress/26-turned-head.jpg` (before, after; front then 35 degrees round).
+- The shadow was the key light's shadow map. `app/studio.js` now blurs it over 12 mm within about 13 cm of her throat; elsewhere it is unchanged.
+- The specks were the skin's bump on the stretched paint of her neck. It now fades out there, under the jaw.
+- Hair tips thin out on the bob too, not just the fringe (`wisp` in `makeHair`).
+- Sheet camera: only the hair tips and the jaw's underside changed. SFace 0.72 to 0.71, landmark error 1.0% both (llvmpipe and SwiftShader only, no graphics card).
+- Still there: faint vertical streaks under the jaw, from the stretched paint.
+- To check single-mesh shadows, turn off the light's `castShadow`; toggling a mesh's did nothing after its first frame.
