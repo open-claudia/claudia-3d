@@ -186,3 +186,8 @@ The same inputs gave slightly different bytes in `skin.jpg`, `claudia.bin` and `
 - `requirements.txt` pins NumPy, SciPy and Pillow. `build.sh` uses one BLAS thread and, on x86-64, the AVX2 code path. Change any of these and rebuild and commit the assets together.
 - `pipeline/hair.npz` is no longer tracked; every build makes it.
 - Checked on x86-64 Linux only. An Apple Silicon Mac may still differ in the last digits.
+
+## Dark streak on her neck (issue #66)
+It was not a mesh or a texture: the ragged tips of her bob cast a hard brown shadow down the side of her neck. Compare: `progress/24-neck-streak.jpg` (photo, before, after; then turned poses before above after).
+- Only the fringe's guides cast hair shadow now (`makeHair` in `app/claudia.js`), so her forehead keeps it. The bob no longer shades her cheek, ears, neck, shoulders or the floor.
+- Still there, turned or in three-quarter: the jaw's own hard-edged shadow across the neck.
