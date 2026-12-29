@@ -693,7 +693,7 @@ export class Claudia {
     const twill = yarn(rest.x, rest.y).mul(face2.z).add(yarn(rest.z, rest.y).mul(face2.x)).add(yarn(rest.x, rest.z).mul(face2.y)), far = clamp(float(1.4).sub(length(fwidth(rest)).mul(900)), 0, 1);
     const heather = mx_noise_float(rest.mul(vec3(900, 260, 900))).mul(far).mul(.10).add(mx_noise_float(rest.mul(vec3(40, 22, 40))).mul(.05)).add(1);
     const horn = select(trim.greaterThan(3.5), float(1), float(0)), wool = this.tint.coat.mul(heather.add(twill.mul(.07))).mul(nap(.55));
-    const stitch = smoothstep(.05, .0, abs(trim.sub(2.12))).mul(select(trim.greaterThan(2.7), float(0), float(1)));
+    const stitch = line(trim, 2.12, .025).mul(select(trim.greaterThan(2.7), float(0), float(1)));   // smoothed by pixel size: a hard edge drew it as dark dots (#57)
     M.coat.colorNode = mix(wool.mul(stitch.mul(-.35).add(1)), color(0x1a1412), horn).mul(select(faceDirection.greaterThan(0), float(1), float(.45))); M.coat.roughnessNode = mix(float(.9), float(.28), horn);
     const seam = smoothstep(.0016, .0, abs(rest.x)).mul(smoothstep(.0, -.02, rest.z));
     M.coat.normalNode = bump(mx_noise_float(rest.mul(vec3(22, 10, 22))).mul(.0011).add(twill.mul(.00009)).sub(seam.mul(.0012)), float(1));
