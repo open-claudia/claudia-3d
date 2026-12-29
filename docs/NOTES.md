@@ -214,3 +214,4 @@ With her head 35 degrees to her left, the jaw cast a hard, jagged shadow on her 
 - Markers are computed from the motion (`MARKERS` in `app/poses.js`), so retiming a clip moves them. No rebuild of `app/assets` is needed.
 - A link carries pose and camera, not outfit, mood or light.
 - The P2P link has no TURN server: a network that blocks outgoing UDP cannot use it. A company Chrome policy that forbids non-proxied UDP (`WebRtcIPHandling`) blocks it too.
+- Known limit (issue #78): at `bow.deepest` seen from the back, the coat skirt bunches into a lumpy grey blob below the hips. Live Bow playback does it too (seen at 1.53 s); `?pose=bow.deepest&view=back` just makes it easy to reach. Not fixed here; the side view looks fine.
