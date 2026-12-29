@@ -8,3 +8,5 @@ pipeline/t/*
 app/voice/
 pipeline/stage1.npz
 pipeline/hair.npz
+# the bridge's packages
+mcp/*/node_modules/
