@@ -52,9 +52,6 @@ def fit_neck(V,photo_):
     if photo_:z=np.where(on,z-.023*sm(1.435,1.501,y)*sm(1.565,1.539,y)*sm(-.022,.055,z)*(1-sm(.071,.104,z))*(1-sm(.032,.077,np.abs(x))),z)
     c=(.045 if photo_ else .065)-.048;o=V[:,2]-.015;d=np.hypot(x,o);b=np.where(on,sm(1.445,1.504,y)*(1-sm(1.518,1.544,y))*(1-sm(.074,.128,d))*(1-sm(.074,.097,V[:,2])),0);k=(.048+np.maximum(0,1.504-y)*(.32+.68*sm(.05,.092,d)))/np.maximum(d,.001)
     X=x+b*(x*k-x);side=np.abs(X);X=X+np.where(on,np.sign(X)*.028*np.exp(-((y-1.498)/.017)**2)*sm(.022,.052,side)*(1-sm(.05,.11,side))*(1-sm(.074,.097,V[:,2])),0)
-    if photo_:   # neckSide in app/claudia.js
-        side=np.abs(X);Y=[1.470,1.495,1.502,1.511,1.520,1.529,1.539,1.556];d_=np.where(X>0,np.interp(y,Y,[0,-.003,0,-.002,-.0015,-.002,-.004,0]),np.interp(y,Y,[0,.011,.014,.013,.011,.007,.004,0]))
-        X=X+np.where(on,np.sign(X)*d_*sm(.022,.048,side)*(1-sm(.07,.12,side))*(1-sm(.074,.097,V[:,2])),0)
     return np.c_[X,y,z+b*(c+o*k-z)]
 def fair(V,T,w=.012,reach=.022):
     """iron small steps out of the cut edges: smooth each edge over w metres and ease the cloth beside it along"""
@@ -336,6 +333,9 @@ tb=V0[T0];tb=tb[(tb[:,:,1].max(1)>.95)&(tb[:,:,1].min(1)<1.18)];bc=np.array([(i,
 skin=np.einsum('sk,tkx->tsx',bc,tb).reshape(-1,3);st_=cKDTree(skin);low=np.where((CV[:,1]<1.14)&(aw<.01))[0]
 for _ in range(6):
     d,i=st_.query(CV[low]);CV[low]+=(CV[low]-skin[i])*(np.maximum(.00665-d,0)/np.maximum(d,1e-6))[:,None]
+# at the back of the collar her nape, body and head mesh both, came through the coat as she bent or waved (#49): 6 mm more there
+nape_=sm(.005,-.025,CV[:,2])*sm(1.45,1.47,CV[:,1])*sm(.13,.10,np.abs(CV[:,0]))
+CV+=normals(CV,CT)*(.006*nape_)[:,None]
 cn_=normals(CV,CT)
 L_=[l for l in loops(CT) if len(l)>30];L_.sort(key=len,reverse=True)
 main=L_[0];print('coat loops',[ (len(l),np.round(CV[l].mean(0),2).tolist()) for l in L_])

@@ -128,7 +128,7 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 `pipeline/shape.py` reshapes the finished rest-pose body, garments and skirt anchors in one pass, so layers keep their spacing. No joint moves. Compare: `progress/16-proportions-*.jpg`.
 - Arsen chose a smaller head over wider shoulders: `HEAD` went from .93 to .87 and the shoulder width is unchanged. This overlaps issue #27.
 - The trapezius rises up to 9 mm, the waist is up to 7.5% wider and 3.5% deeper, the hips 3% wider, and the thighs, calves and arms have some taper.
-- The neck flares 28 mm a side at its base, like her sheet (`NECK_FLARE` in `app/claudia.js`, mirrored in `fit_neck`). Only the sides move: moving the front made a jagged ridge where the head mesh meets the body. Compare: `progress/16-proportions-neck.jpg`.
+- (Issue #51 replaced this shape at runtime.) The neck flares 28 mm a side at its base, like her sheet (`NECK_FLARE` in `app/claudia.js`, mirrored in `fit_neck`). Only the sides move: moving the front made a jagged ridge where the head mesh meets the body. Compare: `progress/16-proportions-neck.jpg`.
 - Neck width on the sheet camera, chin to collar, in pixels: 257, 259, 262, 278, 312 at 20 px steps (sheet, read by hand from the second row: 272, 280, 308, 344; main from the second row: 237, 227, 223, 237).
 - The page reshapes the collar skin at runtime (`fitNeck`) but not the tank, so the tank follows the skin as drawn (`follow_collar`). Moving it like the other garments let skin poke through the right strap.
 - Reproduce on main and on this change: `node tests/body.mjs out.jpg` with `--wear=coat`, `--hide=top,pants,socks,shoes`, or `--clip=walk|wave --at=1.4`; `node tests/render.mjs out.jpg --photo-face` for the split view.
@@ -175,3 +175,71 @@ The mask that hides her arms inside the coat sleeves also caught both thighs, so
 ## Outer cheek freckles (28 December)
 
 - The photo face covers only the middle of the face, so the outer cheeks were bare. With the photo face, `M.skin` now speckles them procedurally (0.035 to 0.08 either side, rest height 1.545 to 1.67).
+
+## Skin through the coat's shoulder and collar (issue #49)
+In Bow, two bits of shoulder skin came through the coat beside the standing collar. Wave did the same at the back of the collar. Compare: `progress/19-coat-shoulder.jpg`.
+- The coat bends there with different bone weights from the skin, so it ends up 2 to 5 mm inside her.
+- `app/claudia.js` now also hides skin on the top of her shoulder outside the collar (`shoulder`) while the coat is worn.
+- At the back of the collar the coat is 6 mm further out (`nape_` in `pipeline/clothes.py`). Masking didn't work there: it also hid neck skin seen inside the collar, and the head mesh came through too.
+- Checked in Bow at 1, 1.9, 2 and 2.1 s, Wave at 0.7, 1.4 and 2.2 s, and Stand. Other moves not checked.
+
+## Neck and shoulders on one surface (issue #51)
+Her head and body meshes overlap at the base of the neck with different shapes, normals, shadows and weights: a ragged step, worst with the head turned, over a flat shoulder shelf. No asset rebuild. Compare: `progress/20-neck.jpg`.
+- `app/neck.js` moves both, in the rest pose, onto the neck and trapezius of GNM Body (the #52 shape), sampled into `app/neck-target.js` by `pipeline/neck_target.py`. There they share normals, bone weights and contact shadow.
+- Only the shape is GNM's. It carries the neck about 4 cm further forward than hers, so it is slid back to her own throat line (`MINE`); her face pixels are unchanged.
+- The head mesh sits 1.1 mm inside the body where they overlap. Level with it, it showed in patches. Cutting it off with `alphaTest` left a pinhole at the nape.
+- The tank, bra, coat and jacket follow the skin (`joinNeck`); the back of the coat collar is 6 mm further out again.
+- The painted head now takes the body's colour below the collar without `?photoFace` too.
+- SFace 0.73 to 0.72 and landmark error 0.8% to 1.0% on the sheet camera. The difference is all in the neck and shoulders.
+- Still there: the jaw's hard-edged shadow across the neck when her head turns, and peaks at the shoulder corners in a high shrug.
+- Check: `node tests/neck.mjs out.jpg` (add `--coat`, `--plain`, `--bare` or `--webgl`).
+
+## Grey blob beside her shoulder (issue #58)
+It was not a mesh. The key light cast her own shadow on the studio floor far behind her, and the top of her head's showed past her right shoulder (4.7 m back in the sheet view). The Bust view showed a larger silhouette the same way.
+- `app/studio.js` fades her shadow on the backdrop from 1.8 to 3.4 m around where she stands. The shadow at her feet stays; the far end of the long floor shadow is now gone.
+- In the sheet view only the blob's pixels changed. Compare: `progress/21-grey-blob.jpg` (photo, before, after; then Bust and Full).
+
+## Head mesh through the collar (issue #60)
+Since #51 the head mesh reaches about 10 cm out from the centre at the base of her neck and turns with the neck bone, while the coat over it mostly follows the shoulder. In Bow it stood out through the collar as a wedge. Compare: `progress/22-collar-wedge.jpg`.
+- `app/claudia.js` hides the head mesh there while the coat is worn, as it already did the body mesh (`shoulder`), from 8.4 cm out and between 1.44 and 1.52 m.
+- Giving the coat the neck's weights instead crumpled the collar and shoulder.
+- Checked every move in 147 views with the hair hidden: no new holes.
+- Still there: in Bow a small tip of nape crosses the back of the collar (seen at 1.5 s). It was there before.
+
+## Smear on a closing eyelid (issue #62)
+With `?photoFace`, the portrait's painted iris, lashes and crease sat on the lids and smeared as a lid slid over the eye. One shared value also averaged both blinks, so a single shut eye got a dark patch. Compare: `progress/23-eyelid-smear.jpg` (blink by smile, before above after), `progress/23-eyelid-smear-hair.jpg`.
+- `app/claudia.js` now tracks each eye's blink and swaps that lid to the rig's own skin, fully by blink 0.45. The mask stops below the brows. Lashes and lid shading fade as before, from 0.2.
+- With both eyes open the sheet render is byte for byte the same as before.
+- Still there: a shut lid is smooth, with no crease, and its lashes are faint.
+
+## Reproducible build (issue #63)
+The same inputs gave slightly different bytes in `skin.jpg`, `claudia.bin` and `claudia.json` depending on NumPy/SciPy versions, thread count and CPU instructions.
+- `requirements.txt` pins NumPy, SciPy and Pillow. `build.sh` uses one BLAS thread and, on x86-64, the AVX2 code path. Change any of these and rebuild and commit the assets together.
+- `pipeline/hair.npz` is no longer tracked; every build makes it.
+- Checked on x86-64 Linux only. An Apple Silicon Mac may still differ in the last digits.
+
+## Dark streak on her neck (issue #66)
+It was not a mesh or a texture: the ragged tips of her bob cast a hard brown shadow down the side of her neck. Compare: `progress/24-neck-streak.jpg` (photo, before, after; then turned poses before above after).
+- Only the fringe's guides cast hair shadow now (`makeHair` in `app/claudia.js`), so her forehead keeps it. The bob no longer shades her cheek, ears, neck, shoulders or the floor.
+- Still there, turned or in three-quarter: the jaw's own hard-edged shadow across the neck.
+
+## Specks on the coat edge in Bow (issue #57)
+Two causes. Compare: `progress/25-coat-specks.jpg`.
+- Dark dots: the coat's stitch line is thinner than a pixel and had a hard edge. It is now smoothed by pixel size (`line()`), like the tank's seams.
+- Light dots and the faint skin line: the software renderer, not her. Headless Chrome with no graphics card uses SwiftShader, which lets single pixels of tank or skin from behind the coat win. The same page, pose and camera on Mesa llvmpipe has none (`?webgl`, Chrome flags `--use-angle=gl-egl --ignore-gpu-blocklist`; Bow 1, 1.9, 2 and 2.1 s). No mesh or mask change. Not checked on a real graphics card.
+- So check single-pixel specks on llvmpipe or a real card before changing her.
+- `tests/body.mjs` draws her 36 mm lower when the shoes are hidden. To isolate a mesh, set the others' `material.visible = false` instead.
+
+## Turned head: jaw shadow and neck specks (issue #68)
+With her head 35 degrees to her left, the jaw cast a hard, jagged shadow on her neck, with dotted specks down the far side. Compare: `progress/26-turned-head.jpg` (before, after; front then 35 degrees round).
+- The shadow was the key light's shadow map. `app/studio.js` now blurs it over 12 mm within about 13 cm of her throat; elsewhere it is unchanged.
+- The specks were the skin's bump on the stretched paint of her neck. It now fades out there, under the jaw.
+- Hair tips thin out on the bob too, not just the fringe (`wisp` in `makeHair`).
+- Sheet camera: only the hair tips and the jaw's underside changed. SFace 0.72 to 0.71, landmark error 1.0% both (llvmpipe and SwiftShader only, no graphics card).
+- Still there: faint vertical streaks under the jaw, from the stretched paint.
+- To check single-mesh shadows, turn off the light's `castShadow`; toggling a mesh's did nothing after its first frame.
+
+## Textured skin carried onto the #51 neck (31 December)
+
+- The neck shape is now main's (`app/neck.js`). The 28 December `neckSide` widening, `stitchCollar` and the head-skin cut were dropped, so "Neck outline" and the stitching and cut described above no longer apply.
+- Kept: the chest photo tone, the drawn collarbones, `skin-grain.png` on all skin and the outer-cheek freckles. `?chest=plain` leaves out the two textures.

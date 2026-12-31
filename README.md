@@ -29,7 +29,7 @@ The voice style `claudia.json` isn't published with this project, so without you
 
 | Folder | Contents |
 |---|---|
-| `app/` | The page: `claudia.js` (body, hair, cloth, materials), `studio.js` (lights and cameras), `ui.js` (controls) |
+| `app/` | The page: `claudia.js` (body, hair, cloth, materials), `neck.js` (neck and shoulders), `studio.js` (lights and cameras), `ui.js` (controls) |
 | `pipeline/` | Scripts and source data that build `app/assets` |
 | `scoring/` | Face similarity against the reference photo, with past renders |
 | `tests/` | Draws her from the reference photo's camera |
@@ -44,9 +44,9 @@ The voice style `claudia.json` isn't published with this project, so without you
     node tests/render.mjs renders/new.jpg             # uses your installed Chrome
     .venv/bin/python scoring/score.py renders/new.jpg
 
-`build.sh` replaces the files in `app/assets`, so commit or copy the folder first.
+`build.sh` replaces the files in `app/assets`, so commit or copy the folder first. With nothing edited, it should leave `git status` clean on x86-64 Linux. If it does not, rerun `./setup-pipeline.sh` to get the pinned versions.
 
-`pipeline/stage1.npz` is not in Git. `build.sh` makes it, so run that once before `pipeline/clips.py`, `pipeline/hv.py` or `scoring/tune_clothes.py`.
+`pipeline/stage1.npz` and `pipeline/hair.npz` are not in Git. `build.sh` makes them, so run that once before `pipeline/clips.py`, `pipeline/hv.py` or `scoring/tune_clothes.py`.
 
 After changing the head, rebuild the experimental overlay from a fresh baseline:
 
